@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/app_theme.dart';
+import '../../app/app_router.dart';
 import 'cadastro_viewmodel.dart';
 
 /// Formulário de cadastro do Achô.
@@ -20,10 +21,16 @@ class _CadastroViewState extends State<CadastroView> {
 
   final _formKey = GlobalKey<FormState>();
   final _senhaController = TextEditingController();
+  final _nomeController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _telefoneController = TextEditingController();
 
   @override
   void dispose() {
     _senhaController.dispose();
+    _nomeController.dispose();
+    _emailController.dispose();
+    _telefoneController.dispose();
     super.dispose();
   }
 
@@ -107,7 +114,7 @@ class _CadastroViewState extends State<CadastroView> {
     );
   }
 
-  void _validarFormulario(CadastroViewModel viewModel) {
+  Future<void> _validarFormulario(CadastroViewModel viewModel) async {
     if (!_formKey.currentState!.validate()) return;
 
     if (!viewModel.aceitouTermos) {
@@ -115,7 +122,18 @@ class _CadastroViewState extends State<CadastroView> {
       return;
     }
 
-    _mostrarMensagem('O envio do cadastro ainda será implementado.');
+    final usuario = await viewModel.cadastrar(
+      nome: _nomeController.text,
+      email: _emailController.text,
+      telefone: _telefoneController.text,
+      senha: _senhaController.text,
+    );
+    if (!mounted) return;
+    if (usuario != null) {
+      Navigator.pushReplacementNamed(context, AppRouter.verificarEmail);
+    } else {
+      _mostrarMensagem(viewModel.erro ?? 'Não foi possível realizar o cadastro.');
+    }
   }
 
   @override
@@ -166,6 +184,7 @@ class _CadastroViewState extends State<CadastroView> {
                       rotulo: 'Nome completo',
                       dica: 'Como podemos te chamar?',
                       validator: viewModel.validarNome,
+                      controller: _nomeController,
                       capitalizacao: TextCapitalization.words,
                       preenchimentoAutomatico: const [AutofillHints.name],
                     ),
@@ -174,6 +193,7 @@ class _CadastroViewState extends State<CadastroView> {
                       rotulo: 'E-mail',
                       dica: 'seuemail@exemplo.com',
                       validator: viewModel.validarEmail,
+                      controller: _emailController,
                       tipoTeclado: TextInputType.emailAddress,
                       preenchimentoAutomatico: const [AutofillHints.email],
                     ),
@@ -182,6 +202,7 @@ class _CadastroViewState extends State<CadastroView> {
                       rotulo: 'Telefone',
                       dica: '(DDD) 99999-9999',
                       validator: viewModel.validarTelefone,
+                      controller: _telefoneController,
                       tipoTeclado: TextInputType.phone,
                       preenchimentoAutomatico: const [
                         AutofillHints.telephoneNumber,
@@ -252,7 +273,7 @@ class _CadastroViewState extends State<CadastroView> {
                     ),
                     const SizedBox(height: 22),
                     FilledButton(
-                      onPressed: () => _validarFormulario(viewModel),
+                      onPressed: viewModel.carregando ? null : () => _validarFormulario(viewModel),
                       child: const Text(
                         'Criar minha conta',
                         style: TextStyle(fontWeight: FontWeight.w600),
@@ -272,10 +293,9 @@ class _CadastroViewState extends State<CadastroView> {
                           ),
                         ),
                         TextButton(
-                          onPressed: () => _mostrarMensagem(
-                            'A tela de login ainda será implementada.',
-                          ),
-                          child: const Text(
+                          onPressed: viewModel.carregando ? null : () =>
+                            Navigator.pushNamed(context, AppRouter.login),
+                        child: const Text(
                             'Entrar',
                             style: TextStyle(
                               color: AppTheme.verdePrincipal,

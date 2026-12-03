@@ -1,68 +1,98 @@
-# Achô — aplicativo Flutter
+# Achô — achados e perdidos (Flutter)
 
-Aplicativo de achados e perdidos desenvolvido em Flutter, com **MVVM + Provider** e configuração do Firebase.
+Aplicativo Flutter organizado conforme o [guia oficial de arquitetura](https://docs.flutter.dev/app-architecture/guide) (MVVM com Provider). Interface inspirada no protótipo do Achô no Figma.
 
-## Arquitetura
-
-A organização acompanha as recomendações oficiais de arquitetura do Flutter:
-[guia](https://docs.flutter.dev/app-architecture/guide) e
-[estudo de caso](https://docs.flutter.dev/app-architecture/case-study).
-
-- **UI layer (`lib/ui/`)**: telas e ViewModels organizados por funcionalidade, com tema compartilhado em `ui/core/`.
-- **Data layer (`lib/data/`, a criar quando usada)**: Repositories e Services para acesso a Authentication, Firestore e Storage. Nenhuma View deve acessar o Firebase diretamente.
-- **Domain (`lib/domain/`, quando necessário)**: modelos de domínio compartilhados e, futuramente, regras de negócio que justifiquem uma camada própria.
-- **App (`lib/app/`)**: configuração do MaterialApp, rotas e injeção dos Providers das telas.
-- **Firebase (`lib/firebase_options.dart` e `lib/main.dart`)**: configuração gerada pelo FlutterFire e inicialização do SDK.
-
-### Arquivos existentes
+## Estrutura
 
 ```text
 lib/
-├── main.dart
-├── firebase_options.dart
+├── main.dart                  # Firebase.initializeApp e injeção de dependências
+├── firebase_options.dart      # gerado pelo FlutterFire
 ├── app/
-│   ├── app.dart
-│   └── app_router.dart
+│   ├── app.dart               # MaterialApp
+│   └── app_router.dart        # rotas e Providers das telas
+├── domain/models/
+│   ├── usuario_autenticado.dart
+│   └── usuario_perfil.dart
+├── data/
+│   ├── services/
+│   │   ├── firebase_auth_service.dart
+│   │   └── firestore_usuario_service.dart
+│   └── repositories/
+│       ├── autenticacao_repository.dart
+│       └── usuario_repository.dart
 └── ui/
-    ├── core/
-    │   └── theme/
-    │       └── app_theme.dart
+    ├── core/                  # tema, widgets e tratamento de erros
     ├── boas_vindas/
-    │   ├── boas_vindas_view.dart
-    │   └── boas_vindas_viewmodel.dart
-    └── cadastro/
-        ├── cadastro_view.dart
-        └── cadastro_viewmodel.dart
-
-test/
-└── ui/
-    ├── boas_vindas/
-    └── cadastro/
+    ├── cadastro/
+    ├── login/
+    ├── recuperar_senha/
+    ├── verificar_email/
+    ├── verificar_telefone/
+    ├── conta_confirmada/
+    └── nova_senha/
 ```
 
-A estrutura de testes acompanha as funcionalidades presentes em `ui/`.
+**View** apresenta o formulário e recebe interações. **ViewModel** controla carregamento, validação e comandos. **Repository** coordena dados. **Service** chama o SDK Firebase. Models representam os dados compartilhados. Os Providers dos ViewModels ficam no Router; os serviços/repositórios são fornecidos no `main.dart`.
 
-## Estado atual das funcionalidades
+## Fluxos implementados
 
-- **Boas-vindas:** botão *Começar* navega para a rota `/cadastro`.
-- **Cadastro:** interface com `Form`, cinco `TextFormField`, validações locais e aceite dos termos controlado pelo `CadastroViewModel`.
-- **Provider:** ViewModels criados por rota no `AppRouter`.
-- **Firebase:** `Firebase.initializeApp` é chamado no `main.dart`; dependências para Authentication, Firestore e Storage constam no `pubspec.yaml`. As operações de autenticação, gravação e upload **ainda não foram implementadas**.
+- **Cadastro:** nome, e-mail, celular com DDD, senha, confirmação e aceite dos termos. `FirebaseAuth.createUserWithEmailAndPassword` cria a conta e o Firestore salva o perfil em `usuarios/{uid}`. O número digitado fica em `telefonePendente` até o SMS ser confirmado.
+- **Login:** e-mail/senha e Google (requer habilitar o provedor Google e configurar as assinaturas Android).
+- **Recuperação:** envia e-mail de recuperação pelo Firebase. O link usa a página/ação configurada no Firebase; a rota `/nova-senha` recebe um `oobCode`, mas **deep linking ainda não está conectado** ao link enviado por e-mail.
+- **Verificação de e-mail:** Firebase envia **link de confirmação**. O Figma desenha seis campos para um código; o Firebase Auth não gera esse código para verificação de e-mail nesse fluxo. A tela exibe o procedimento real com opção de conferir e reenviar link.
+- **Verificação de telefone:** Firebase envia SMS real, recebe código de 6 dígitos e vincula o número à **mesma conta**. Não cria uma segunda conta de telefone. No Web, o Firebase pode solicitar reCAPTCHA.
+- **Conta confirmada:** exibe conclusão. O botão volta para a tela inicial de boas-vindas porque a tela principal do Achô ainda não foi implementada.
 
-Não foram criados Repositories, Services ou Models fictícios nesta reorganização; eles serão adicionados quando as operações Firebase forem implementadas de fato.
+O app não cria documentos públicos de perfis, objetos ou devoluções nesta etapa. O Cloud Storage já pode estar configurado, mas seu uso será implementado com as publicações.
 
-## Executar
+## Modelo do Firestore
 
+Coleção privada `usuarios`:
+```text
+usuarios/{uid}
+  uid: string
+  nome: string
+  email: string
+  telefone: string | null               # só depois da verificação do Firebase Auth
+  telefonePendente: string | null       # acesso privado, nunca exibir como contato público
+  criadoEm: timestamp
+  atualizadoEm: timestamp
+```
+
+A senha **nunca** é salva no Firestore. O e-mail e celular são verificados pelo **Firebase Authentication**; o Firestore apenas mantém os dados do perfil.
+
+O arquivo `firestore.rules` contém regras de referência restritivas. **Elas ainda não foram publicadas no projeto Firebase.** Revise-as no Console/Emulator e publique somente depois de testar todas as operações. Por exemplo:
 ```bash
+firebase deploy --only firestore:rules
+```
+Esse comando altera as regras do projeto remoto: não execute sem revisar as permissões.
+
+## Preparação do Firebase Console
+
+1. Authentication: ative **Email/Password**.
+2. Authentication: ative **Google** para o botão Google; configure SHA-1/SHA-256 no Android, se solicitado, e gere novamente `google-services.json` / `flutterfire configure` caso necessário.
+3. Authentication: ative **Phone** para SMS; configure verificação de aplicativo, domínios autorizados e testes com números de teste do Firebase. O envio real de SMS pode ter limites, requisitos regionais e cobrança.
+4. Firestore: crie o banco e publique regras de acesso privadas apropriadas para `usuarios/{uid}`.
+5. Deixe `firebase_options.dart` gerado pelo FlutterFire. **Não compartilhe** arquivos de conta de serviço, tokens secretos ou chaves privadas.
+
+## Executar no Windows
+
+```powershell
+cd D:\FlutterProjects\acho_aplication
+git pull origin main
 flutter pub get
 flutter analyze
 flutter test
 flutter run
 ```
 
-A execução depende da configuração FlutterFire em `lib/firebase_options.dart`.
+Antes de puxar o GitHub, salve quaisquer alterações locais. `flutter pub get` instalará `google_sign_in` e atualizará `pubspec.lock`, que deve ser incluído em um commit posterior. Os testes automáticos de UI utilizam repositórios falsos; testes completos de Auth, SMS e Firestore exigem Firebase Emulator ou ambiente controlado.
 
-## Segurança
+## Pendências funcionais
 
-`firebase_options.dart` e `android/app/google-services.json` contêm identificadores de cliente e normalmente podem ser versionados.
-Nunca publique chaves privadas administrativas, senhas, tokens secretos, credenciais de serviço ou keystores. Configure **Security Rules** adequadas no Firebase Console.
+- Conectar deep links de redefinição de senha à `/nova-senha`.
+- Implementar a tela principal e proteção de rotas baseadas em autenticação e verificação.
+- Implementar publicação e imagens no Storage com regras próprias.
+- Implementar regras, consentimento e fluxo explícito de compartilhamento do telefone **apenas após autorização**.
+- Revisar tratamentos de falha parcial entre Auth e Firestore antes de produção.

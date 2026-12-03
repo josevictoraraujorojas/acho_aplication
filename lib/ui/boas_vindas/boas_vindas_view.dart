@@ -82,15 +82,8 @@ class BoasVindasView extends StatelessWidget {
                         style: TextStyle(color: AppTheme.textoSecundario),
                       ),
                       TextButton(
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'A tela de login ainda será implementada.',
-                              ),
-                            ),
-                          );
-                        },
+                        onPressed: () =>
+                            Navigator.pushNamed(context, AppRouter.login),
                         child: const Text('Entrar'),
                       ),
                     ],

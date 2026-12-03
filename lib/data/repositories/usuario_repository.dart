@@ -1,0 +1,41 @@
+import '../../domain/models/usuario_autenticado.dart';
+import '../../domain/models/usuario_perfil.dart';
+import '../services/firestore_usuario_service.dart';
+
+class UsuarioRepository {
+  UsuarioRepository(this._service);
+  final FirestoreUsuarioService _service;
+
+  Future<UsuarioPerfil?> buscar(String uid) async {
+    final dados = await _service.buscar(uid);
+    if (dados == null) return null;
+    return UsuarioPerfil(
+      uid: uid,
+      nome: dados['nome'] as String? ?? '',
+      email: dados['email'] as String? ?? '',
+      telefone: dados['telefone'] as String?,
+      telefonePendente: dados['telefonePendente'] as String?,
+    );
+  }
+
+  Future<void> garantirPerfil(UsuarioAutenticado usuario, {
+    String? nome,
+    String? telefonePendente,
+  }) async {
+    if (await _service.buscar(usuario.uid) != null) return;
+    await _service.criar(
+      uid: usuario.uid,
+      nome: (nome ?? usuario.nome ?? '').trim(),
+      email: usuario.email,
+      telefonePendente: telefonePendente,
+    );
+  }
+
+  Future<void> salvarTelefoneVerificado(UsuarioAutenticado usuario) async {
+    final telefone = usuario.telefoneVerificado;
+    if (telefone == null || telefone.isEmpty) {
+      throw StateError('O telefone ainda não foi verificado.');
+    }
+    await _service.confirmarTelefone(usuario.uid, telefone);
+  }
+}

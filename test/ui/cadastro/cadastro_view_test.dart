@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:acho_aplication/app/app.dart';
+import '../../helpers/test_app.dart';
 import 'package:acho_aplication/app/app_router.dart';
 
 void main() {
   testWidgets('Router disponibiliza o CadastroViewModel para a CadastroView',
       (tester) async {
-    await tester.pumpWidget(const AchoApp());
+    await tester.pumpWidget(appDeTeste());
 
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     navigator.pushNamed(AppRouter.cadastro);

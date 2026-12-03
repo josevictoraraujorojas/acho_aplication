@@ -1,10 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:acho_aplication/ui/cadastro/cadastro_viewmodel.dart';
+import '../../helpers/test_app.dart';
 
 void main() {
   group('Validações do cadastro', () {
-    final viewModel = CadastroViewModel();
+    final viewModel = CadastroViewModel(
+      autenticacaoRepository: AutenticacaoFake(),
+      usuarioRepository: UsuariosFake(),
+    );
 
     test('nome é obrigatório', () {
       expect(viewModel.validarNome('  '), isNotNull);

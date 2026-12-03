@@ -1,0 +1,107 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+/// SDK de autenticação: nenhum widget acessa o Firebase diretamente.
+class FirebaseAuthService {
+  FirebaseAuthService(this._auth);
+
+  final FirebaseAuth _auth;
+  ConfirmationResult? _confirmacaoWeb;
+  Future<void>? _inicializacaoGoogle;
+
+  User? get usuarioAtual => _auth.currentUser;
+
+  Future<UserCredential> cadastrar(String email, String senha) =>
+      _auth.createUserWithEmailAndPassword(email: email, password: senha);
+
+  Future<UserCredential> entrar(String email, String senha) =>
+      _auth.signInWithEmailAndPassword(email: email, password: senha);
+
+  Future<UserCredential> entrarGoogle() async {
+    if (kIsWeb) {
+      return _auth.signInWithPopup(GoogleAuthProvider());
+    }
+    _inicializacaoGoogle ??= GoogleSignIn.instance.initialize();
+    await _inicializacaoGoogle;
+    if (!GoogleSignIn.instance.supportsAuthenticate()) {
+      throw UnsupportedError('A autenticação Google não está disponível.');
+    }
+    final conta = await GoogleSignIn.instance.authenticate();
+    final credencial = GoogleAuthProvider.credential(
+      idToken: conta.authentication.idToken,
+    );
+    return _auth.signInWithCredential(credencial);
+  }
+
+  Future<void> atualizarNome(String nome) =>
+      _auth.currentUser!.updateDisplayName(nome);
+
+  Future<void> enviarVerificacaoEmail() =>
+      _auth.currentUser!.sendEmailVerification();
+
+  Future<void> recarregarUsuario() => _auth.currentUser!.reload();
+
+  Future<void> enviarRecuperacao(String email) =>
+      _auth.sendPasswordResetEmail(email: email);
+
+  Future<void> redefinirSenha(String codigo, String novaSenha) =>
+      _auth.confirmPasswordReset(code: codigo, newPassword: novaSenha);
+
+  Future<void> enviarSms({
+    required String telefone,
+    required void Function(String) codigoEnviado,
+    required Future<void> Function() confirmadoAutomaticamente,
+    required void Function(Object) falha,
+  }) async {
+    final usuario = _auth.currentUser;
+    if (usuario == null) throw StateError('Faça login para verificar o telefone.');
+
+    if (kIsWeb) {
+      _confirmacaoWeb = await usuario.linkWithPhoneNumber(telefone);
+      codigoEnviado('web');
+      return;
+    }
+
+    await _auth.verifyPhoneNumber(
+      phoneNumber: telefone,
+      verificationCompleted: (credencial) async {
+        try {
+          await usuario.linkWithCredential(credencial);
+          await usuario.reload();
+          await usuario.getIdToken(true);
+          await confirmadoAutomaticamente();
+        } catch (erro) {
+          falha(erro);
+        }
+      },
+      verificationFailed: falha,
+      codeSent: (id, _) => codigoEnviado(id),
+      codeAutoRetrievalTimeout: (_) {},
+    );
+  }
+
+  Future<void> confirmarSms(String id, String codigo) async {
+    if (kIsWeb) {
+      final confirmacao = _confirmacaoWeb;
+      if (confirmacao == null) throw StateError('Solicite outro código SMS.');
+      await confirmacao.confirm(codigo);
+      _confirmacaoWeb = null;
+    } else {
+      final credencial = PhoneAuthProvider.credential(
+        verificationId: id,
+        smsCode: codigo,
+      );
+      await _auth.currentUser!.linkWithCredential(credencial);
+    }
+    await _auth.currentUser!.reload();
+    await _auth.currentUser!.getIdToken(true);
+  }
+
+  Future<void> sair() async {
+    await _auth.signOut();
+    if (!kIsWeb && _inicializacaoGoogle != null) {
+      await GoogleSignIn.instance.signOut();
+    }
+  }
+}

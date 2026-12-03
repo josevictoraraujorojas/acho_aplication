@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:acho_aplication/app/app.dart';
+import '../../helpers/test_app.dart';
 import 'package:acho_aplication/ui/cadastro/cadastro_view.dart';
 
 void main() {
   testWidgets('Exibe a tela de boas-vindas do Achô', (tester) async {
     // O Router configura os Providers específicos de cada rota.
-    await tester.pumpWidget(const AchoApp());
+    await tester.pumpWidget(appDeTeste());
 
     expect(find.text('achô'), findsOneWidget);
     expect(find.text('O que se perde pode\nser encontrado.'), findsOneWidget);

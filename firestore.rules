@@ -1,0 +1,38 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /usuarios/{uid} {
+      function dono() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      // O perfil é privado. Telefone pendente não é um contato público.
+      allow read: if dono();
+
+      allow create: if dono()
+        && request.resource.data.keys().hasOnly([
+          'uid', 'nome', 'email', 'telefone', 'telefonePendente',
+          'criadoEm', 'atualizadoEm'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.nome is string
+        && request.resource.data.telefone == null
+        && request.resource.data.criadoEm == request.time
+        && request.resource.data.atualizadoEm == request.time;
+
+      // O cliente só pode registrar um número confirmado pelo Firebase Auth.
+      allow update: if dono()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'telefone', 'telefonePendente', 'atualizadoEm'
+        ])
+        && request.auth.token.phone_number is string
+        && request.resource.data.telefone == request.auth.token.phone_number
+        && request.resource.data.telefonePendente == null
+        && request.resource.data.atualizadoEm == request.time;
+
+      allow delete: if false;
+    }
+  }
+}

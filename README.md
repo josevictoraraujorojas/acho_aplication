@@ -58,6 +58,18 @@ Ainda é necessário configurar SHA-1/SHA-256 no Console Firebase e utilizar uma
 
 O app não cria documentos públicos de perfis, objetos ou devoluções nesta etapa. O Cloud Storage já pode estar configurado, mas seu uso será implementado com as publicações.
 
+## Corrigir e-mail digitado incorretamente
+
+Na tela **Verificar e-mail**, o usuário pode tocar em **E-mail incorreto? Alterar e-mail**, informar um endereço válido e solicitar um link para ele.
+
+- `VerificarEmailView`: mostra o campo e o estado da solicitação.
+- `VerificarEmailViewModel`: valida e coordena a troca, reenvio e confirmação.
+- `AutenticacaoRepository` / `FirebaseAuthService`: executam `verifyBeforeUpdateEmail`. O endereço só é modificado no Firebase Authentication após o usuário abrir o link no novo e-mail.
+- `UsuarioRepository` / `FirestoreUsuarioService`: após confirmar o novo e-mail, sincronizam o campo `email` na coleção privada `usuarios/{uid}`.
+- `firestore.rules`: permite atualizar apenas o e-mail e a data, desde que `request.auth.token.email_verified` seja verdadeiro e o endereço seja igual ao do Authentication. **Essas regras precisam ser revisadas e publicadas no Firebase Console ou deploy para funcionarem.**
+
+A alteração não cria outra conta e mantém o UID. Se o link da troca ainda estiver pendente, **Reenviar link de verificação** volta a solicitar o link para o novo endereço durante a sessão atual. Se o aplicativo for reiniciado antes da confirmação, informe novamente o novo e-mail para solicitar o link: a alteração pendente não fica gravada no Firestore. Caso o SDK exija autenticação recente, saia e entre novamente com a conta existente.
+
 ## Modelo do Firestore
 
 Coleção privada `usuarios`:

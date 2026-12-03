@@ -3,19 +3,105 @@ import 'package:provider/provider.dart';
 
 import '../../app/app_router.dart';
 import '../core/theme/app_theme.dart';
+import '../core/widgets/campo_acho.dart';
 import '../core/widgets/tela_acesso.dart';
 import 'verificar_email_viewmodel.dart';
 
-/// Etapa de verificação para contas recém-criadas ou ainda não confirmadas.
-/// A verificação de e-mail do Firebase é feita por link, não por código SMS.
-class VerificarEmailView extends StatelessWidget {
+/// A conta permanece a mesma quando o usuário corrige o endereço.
+class VerificarEmailView extends StatefulWidget {
   const VerificarEmailView({super.key, this.avisoInicial});
 
   final String? avisoInicial;
 
   @override
+  State<VerificarEmailView> createState() => _VerificarEmailViewState();
+}
+
+class _VerificarEmailViewState extends State<VerificarEmailView> {
+  final _formularioEmail = GlobalKey<FormState>();
+  final _novoEmail = TextEditingController();
+  bool _editandoEmail = false;
+
+  @override
+  void dispose() {
+    _novoEmail.dispose();
+    super.dispose();
+  }
+
+  void _mostrarMensagem(String mensagem) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(mensagem)),
+    );
+  }
+
+  Future<void> _alterarEmail() async {
+    if (!_formularioEmail.currentState!.validate()) return;
+    final viewModel = context.read<VerificarEmailViewModel>();
+    final enviado = await viewModel.alterarEmail(_novoEmail.text);
+    if (!mounted) return;
+
+    if (enviado) {
+      setState(() => _editandoEmail = false);
+      _novoEmail.clear();
+      _mostrarMensagem(
+        'Enviamos um link para o novo e-mail. '
+        'Confirme esse endereço antes de continuar.',
+      );
+    } else {
+      _mostrarMensagem(viewModel.erro ?? 'Não foi possível alterar o e-mail.');
+    }
+  }
+
+  Future<void> _conferirEmail() async {
+    final viewModel = context.read<VerificarEmailViewModel>();
+    final confirmado = await viewModel.conferir();
+    if (!mounted) return;
+
+    if (confirmado) {
+      if (viewModel.aviso != null) {
+        _mostrarMensagem(viewModel.aviso!);
+      }
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRouter.verificarTelefone,
+        (_) => false,
+      );
+    } else {
+      _mostrarMensagem(
+        viewModel.erro ?? 'O e-mail ainda não foi confirmado.',
+      );
+    }
+  }
+
+  Future<void> _reenviarLink() async {
+    final viewModel = context.read<VerificarEmailViewModel>();
+    final enviado = await viewModel.reenviar();
+    if (!mounted) return;
+    _mostrarMensagem(
+      enviado
+          ? 'Link solicitado para ${viewModel.emailPendente ?? viewModel.email}. '
+              'Confira sua caixa de entrada e a pasta de spam.'
+          : viewModel.erro ?? 'Não foi possível reenviar o link.',
+    );
+  }
+
+  Future<void> _sair() async {
+    try {
+      await context.read<VerificarEmailViewModel>().sair();
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(
+        context, AppRouter.boasVindas, (_) => false,
+      );
+    } catch (_) {
+      if (mounted) _mostrarMensagem('Não foi possível sair da conta.');
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final vm = context.watch<VerificarEmailViewModel>();
+    final viewModel = context.watch<VerificarEmailViewModel>();
+    final emailDestino = viewModel.emailPendente ?? viewModel.email;
+
     return TelaAcesso(
       titulo: 'Verificar e-mail',
       subtitulo: 'Etapa 1 de 2 · Confirme seu e-mail.',
@@ -33,19 +119,21 @@ class VerificarEmailView extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Para ativar sua conta, abra o link de verificação enviado para '
-            '${vm.email.isEmpty ? 'seu endereço' : vm.email}. '
-            'Se não encontrou a mensagem, verifique a pasta de spam '
-            'ou solicite outro link abaixo.',
+            viewModel.emailPendente == null
+                ? 'Enviamos um link de verificação para $emailDestino. '
+                    'Abra o link e depois volte para continuar.'
+                : 'Enviamos um link de alteração para $emailDestino. '
+                    'Confirme o novo endereço pelo link recebido. '
+                    'Seu e-mail anterior só será substituído após a confirmação.',
             style: const TextStyle(
               color: AppTheme.textoSecundario,
               height: 1.5,
             ),
           ),
-          if (avisoInicial != null) ...[
-            const SizedBox(height: 18),
+          if (widget.avisoInicial != null) ...[
+            const SizedBox(height: 16),
             Text(
-              avisoInicial!,
+              widget.avisoInicial!,
               style: const TextStyle(
                 fontSize: 13,
                 color: AppTheme.textoPrincipal,
@@ -53,92 +141,69 @@ class VerificarEmailView extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 34),
+          const SizedBox(height: 20),
+          if (_editandoEmail) ...[
+            Form(
+              key: _formularioEmail,
+              child: CampoAcho(
+                rotulo: 'Novo e-mail',
+                dica: 'novoemail@exemplo.com',
+                controller: _novoEmail,
+                tipoTeclado: TextInputType.emailAddress,
+                preenchimento: const [AutofillHints.email],
+                validator: viewModel.validarNovoEmail,
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: viewModel.carregando ? null : _alterarEmail,
+              child: const Text('Enviar link para novo e-mail'),
+            ),
+            TextButton(
+              onPressed: viewModel.carregando
+                  ? null
+                  : () => setState(() => _editandoEmail = false),
+              child: const Text('Cancelar alteração'),
+            ),
+          ] else ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                onPressed: viewModel.carregando
+                    ? null
+                    : () {
+                        _novoEmail.text = emailDestino;
+                        setState(() => _editandoEmail = true);
+                      },
+                label: const Text('E-mail incorreto? Alterar e-mail'),
+              ),
+            ),
+          ],
+          const SizedBox(height: 24),
           FilledButton(
-            onPressed: vm.carregando
-                ? null
-                : () async {
-                    final ok = await context
-                        .read<VerificarEmailViewModel>()
-                        .conferir();
-                    if (!context.mounted) return;
-                    if (ok) {
-                      Navigator.pushNamedAndRemoveUntil(
-                        context,
-                        AppRouter.verificarTelefone,
-                        (_) => false,
-                      );
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            context.read<VerificarEmailViewModel>().erro ??
-                                'O e-mail ainda não foi confirmado.',
-                          ),
-                        ),
-                      );
-                    }
-                  },
-            child: vm.carregando
+            onPressed: viewModel.carregando ? null : _conferirEmail,
+            child: viewModel.carregando
                 ? const SizedBox(
-                    width: 20,
                     height: 20,
+                    width: 20,
                     child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2,
+                      strokeWidth: 2, color: Colors.white,
                     ),
                   )
                 : const Text('Já confirmei meu e-mail'),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Center(
             child: TextButton(
-              onPressed: vm.carregando
-                  ? null
-                  : () async {
-                      await context
-                          .read<VerificarEmailViewModel>()
-                          .reenviar();
-                      if (!context.mounted) return;
-                      final erro =
-                          context.read<VerificarEmailViewModel>().erro;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            erro ?? 'Link de verificação solicitado. '
-                                'Confira a caixa de entrada e o spam.',
-                          ),
-                        ),
-                      );
-                    },
+              onPressed: viewModel.carregando ? null : _reenviarLink,
               child: const Text('Reenviar link de verificação'),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Center(
             child: TextButton(
-              onPressed: vm.carregando
-                  ? null
-                  : () async {
-                      try {
-                        await context
-                            .read<VerificarEmailViewModel>()
-                            .sair();
-                        if (!context.mounted) return;
-                        Navigator.pushNamedAndRemoveUntil(
-                          context,
-                          AppRouter.boasVindas,
-                          (_) => false,
-                        );
-                      } catch (_) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Não foi possível sair da conta.'),
-                          ),
-                        );
-                      }
-                    },
+              onPressed: viewModel.carregando ? null : _sair,
               child: const Text('Sair da conta'),
             ),
           ),

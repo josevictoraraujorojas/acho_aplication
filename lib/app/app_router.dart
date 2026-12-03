@@ -45,6 +45,7 @@ class AppRouter {
               return ChangeNotifierProvider(
                 create: (ctx) => VerificarEmailViewModel(
                   ctx.read<AutenticacaoRepository>(),
+                  ctx.read<UsuarioRepository>(),
                 ),
                 child: const VerificarEmailView(),
               );
@@ -73,6 +74,7 @@ class AppRouter {
               return ChangeNotifierProvider(
                 create: (ctx) => VerificarEmailViewModel(
                   ctx.read<AutenticacaoRepository>(),
+                  ctx.read<UsuarioRepository>(),
                 ),
                 child: const VerificarEmailView(),
               );
@@ -122,6 +124,7 @@ class AppRouter {
           builder: (context) => ChangeNotifierProvider(
             create: (context) => VerificarEmailViewModel(
               context.read<AutenticacaoRepository>(),
+              context.read<UsuarioRepository>(),
             ),
             child: VerificarEmailView(
               avisoInicial: settings.arguments is String

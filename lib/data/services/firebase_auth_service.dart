@@ -40,7 +40,16 @@ class FirebaseAuthService {
   Future<void> enviarVerificacaoEmail() =>
       _auth.currentUser!.sendEmailVerification();
 
-  Future<void> recarregarUsuario() => _auth.currentUser!.reload();
+  /// Envia o link ao novo e-mail; o atual só muda depois da confirmação.
+  Future<void> solicitarAlteracaoEmail(String novoEmail) =>
+      _auth.currentUser!.verifyBeforeUpdateEmail(novoEmail);
+
+  Future<void> recarregarUsuario() async {
+    final usuario = _auth.currentUser;
+    if (usuario == null) throw StateError('Nenhum usuário autenticado.');
+    await usuario.reload();
+    await _auth.currentUser!.getIdToken(true);
+  }
 
   Future<void> enviarRecuperacao(String email) =>
       _auth.sendPasswordResetEmail(email: email);

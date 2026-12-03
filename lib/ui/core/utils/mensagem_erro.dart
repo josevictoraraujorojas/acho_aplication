@@ -7,6 +7,9 @@ String mensagemErro(Object erro) {
     switch (erro.code) {
       case 'email-already-in-use':
         return 'Este e-mail já está cadastrado.';
+      case 'requires-recent-login':
+        return 'Por segurança, saia e entre novamente com sua conta '
+            'antes de alterar o e-mail.';
       case 'invalid-email':
         return 'Informe um e-mail válido.';
       case 'weak-password':

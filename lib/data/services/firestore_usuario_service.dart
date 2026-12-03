@@ -27,6 +27,13 @@ class FirestoreUsuarioService {
     });
   }
 
+  Future<void> atualizarEmailVerificado(String uid, String novoEmail) async {
+    await _doc(uid).update({
+      'email': novoEmail,
+      'atualizadoEm': FieldValue.serverTimestamp(),
+    });
+  }
+
   Future<void> confirmarTelefone(String uid, String telefone) async {
     await _doc(uid).update({
       'telefone': telefone,

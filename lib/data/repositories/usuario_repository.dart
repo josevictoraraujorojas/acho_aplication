@@ -31,6 +31,19 @@ class UsuarioRepository {
     );
   }
 
+  /// Atualiza o perfil só depois que o Firebase Auth confirmar o endereço.
+  Future<void> atualizarEmailVerificado(UsuarioAutenticado usuario) async {
+    if (!usuario.emailVerificado || usuario.email.isEmpty) {
+      throw StateError('Confirme o novo e-mail antes de salvar o perfil.');
+    }
+    final perfil = await buscar(usuario.uid);
+    if (perfil == null) {
+      await garantirPerfil(usuario);
+    } else if (perfil.email != usuario.email) {
+      await _service.atualizarEmailVerificado(usuario.uid, usuario.email);
+    }
+  }
+
   Future<void> salvarTelefoneVerificado(UsuarioAutenticado usuario) async {
     final telefone = usuario.telefoneVerificado;
     if (telefone == null || telefone.isEmpty) {

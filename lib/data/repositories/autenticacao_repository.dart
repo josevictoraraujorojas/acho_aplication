@@ -44,6 +44,9 @@ class AutenticacaoRepository {
 
   Future<void> enviarVerificacaoEmail() => _service.enviarVerificacaoEmail();
 
+  Future<void> solicitarAlteracaoEmail(String novoEmail) =>
+      _service.solicitarAlteracaoEmail(novoEmail.trim());
+
   Future<bool> conferirEmail() async {
     if (usuarioAtual == null) return false;
     await _service.recarregarUsuario();

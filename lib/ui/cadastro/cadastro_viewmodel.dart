@@ -17,7 +17,9 @@ class CadastroViewModel extends ChangeNotifier {
   bool _aceitouTermos = false;
   bool _carregando = false;
   String? _erro;
+  String? _aviso;
 
+  String? get aviso => _aviso;
   bool get aceitouTermos => _aceitouTermos;
   bool get carregando => _carregando;
   String? get erro => _erro;
@@ -76,24 +78,50 @@ class CadastroViewModel extends ChangeNotifier {
     _erro = null;
     notifyListeners();
 
-    UsuarioAutenticado? criado;
+    _aviso = null;
+    late final UsuarioAutenticado criado;
     try {
-      criado = await _autenticacao.cadastrar(
-        nome: nome, email: email, senha: senha,
-      );
-      await _usuarios.garantirPerfil(
-        criado,
-        nome: nome,
-        telefonePendente: '+55${telefone.replaceAll(RegExp(r'\D'), '')}',
-      );
-      await _autenticacao.enviarVerificacaoEmail();
+      try {
+        criado = await _autenticacao.cadastrar(
+          nome: nome,
+          email: email,
+          senha: senha,
+        );
+      } catch (e) {
+        _erro = mensagemErro(e);
+        return null;
+      }
+
+      // A verificação é a primeira operação após a criação da conta.
+      // O Firestore não deve impedir o envio do link.
+      try {
+        await _autenticacao.enviarVerificacaoEmail();
+      } catch (e) {
+        _aviso = 'A conta foi criada, mas não conseguimos enviar o e-mail '
+            'de verificação: ${mensagemErro(e)} Use "Reenviar link" nesta tela.';
+      }
+
+      // O nome e o perfil são dados complementares: falhas aqui não
+      // fazem o usuário retornar ao formulário e criar outra conta.
+      try {
+        await _autenticacao.atualizarNome(nome);
+      } catch (_) {
+        // O nome também será armazenado no Firestore abaixo.
+      }
+
+      try {
+        await _usuarios.garantirPerfil(
+          criado,
+          nome: nome,
+          telefonePendente:
+              '+55${telefone.replaceAll(RegExp(r'\D'), '')}',
+        );
+      } catch (_) {
+        _aviso ??= 'Sua conta foi criada. Não foi possível salvar o '
+            'perfil agora, mas você já pode confirmar o e-mail.';
+      }
+
       return criado;
-    } catch (e) {
-      _erro = criado == null
-          ? mensagemErro(e)
-          : 'A conta foi criada, mas a configuração não foi concluída. '
-              'Entre com e-mail e senha para continuar.';
-      return null;
     } finally {
       _carregando = false;
       notifyListeners();

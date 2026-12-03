@@ -28,10 +28,13 @@ class AutenticacaoRepository {
     required String senha,
   }) async {
     final resposta = await _service.cadastrar(email.trim(), senha);
-    await _service.atualizarNome(nome.trim());
-    await _service.recarregarUsuario();
-    return _converter(_service.usuarioAtual ?? resposta.user!);
+    // A conta deve ser devolvida antes de executar operações não essenciais,
+    // para que uma falha de perfil não bloqueie a verificação de e-mail.
+    return _converter(resposta.user!);
   }
+
+  Future<void> atualizarNome(String nome) =>
+      _service.atualizarNome(nome.trim());
 
   Future<UsuarioAutenticado> entrar(String email, String senha) async =>
       _converter((await _service.entrar(email.trim(), senha)).user!);

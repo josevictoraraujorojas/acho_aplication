@@ -37,21 +37,63 @@ class AppRouter {
       case boasVindas:
         return MaterialPageRoute(
           settings: settings,
-          builder: (_) => ChangeNotifierProvider(
-            create: (_) => BoasVindasViewModel(),
-            child: const BoasVindasView(),
-          ),
+          builder: (context) {
+            final usuario = context.read<AutenticacaoRepository>().usuarioAtual;
+            // Ao reabrir o app com um cadastro pendente, retomar a
+            // verificação em vez de permitir um novo cadastro.
+            if (usuario != null && !usuario.emailVerificado) {
+              return ChangeNotifierProvider(
+                create: (ctx) => VerificarEmailViewModel(
+                  ctx.read<AutenticacaoRepository>(),
+                ),
+                child: const VerificarEmailView(),
+              );
+            }
+            if (usuario != null && usuario.telefoneVerificado == null) {
+              return ChangeNotifierProvider(
+                create: (ctx) => VerificarTelefoneViewModel(
+                  ctx.read<AutenticacaoRepository>(),
+                  ctx.read<UsuarioRepository>(),
+                ),
+                child: const VerificarTelefoneView(),
+              );
+            }
+            return ChangeNotifierProvider(
+              create: (_) => BoasVindasViewModel(),
+              child: const BoasVindasView(),
+            );
+          },
         );
       case cadastro:
         return MaterialPageRoute(
           settings: settings,
-          builder: (context) => ChangeNotifierProvider(
-            create: (context) => CadastroViewModel(
-              autenticacaoRepository: context.read<AutenticacaoRepository>(),
-              usuarioRepository: context.read<UsuarioRepository>(),
-            ),
-            child: const CadastroView(),
-          ),
+          builder: (context) {
+            final usuario = context.read<AutenticacaoRepository>().usuarioAtual;
+            if (usuario != null && !usuario.emailVerificado) {
+              return ChangeNotifierProvider(
+                create: (ctx) => VerificarEmailViewModel(
+                  ctx.read<AutenticacaoRepository>(),
+                ),
+                child: const VerificarEmailView(),
+              );
+            }
+            if (usuario != null && usuario.telefoneVerificado == null) {
+              return ChangeNotifierProvider(
+                create: (ctx) => VerificarTelefoneViewModel(
+                  ctx.read<AutenticacaoRepository>(),
+                  ctx.read<UsuarioRepository>(),
+                ),
+                child: const VerificarTelefoneView(),
+              );
+            }
+            return ChangeNotifierProvider(
+              create: (ctx) => CadastroViewModel(
+                autenticacaoRepository: ctx.read<AutenticacaoRepository>(),
+                usuarioRepository: ctx.read<UsuarioRepository>(),
+              ),
+              child: const CadastroView(),
+            );
+          },
         );
       case login:
         return MaterialPageRoute(
@@ -81,7 +123,11 @@ class AppRouter {
             create: (context) => VerificarEmailViewModel(
               context.read<AutenticacaoRepository>(),
             ),
-            child: const VerificarEmailView(),
+            child: VerificarEmailView(
+              avisoInicial: settings.arguments is String
+                  ? settings.arguments as String
+                  : null,
+            ),
           ),
         );
       case verificarTelefone:

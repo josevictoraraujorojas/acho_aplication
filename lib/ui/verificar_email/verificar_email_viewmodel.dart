@@ -36,6 +36,8 @@ class VerificarEmailViewModel extends ChangeNotifier {
     }
   }
 
+  Future<void> sair() => _autenticacao.sair();
+
   Future<void> reenviar() async {
     if (_carregando) return;
     _carregando = true;

@@ -31,7 +31,12 @@ class LoginViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       final usuario = await operacao();
-      await _usuarios.garantirPerfil(usuario);
+      try {
+        await _usuarios.garantirPerfil(usuario);
+      } catch (_) {
+        // O login é bem-sucedido mesmo que o Firestore esteja indisponível.
+        // A recuperação do perfil poderá ser feita na próxima etapa.
+      }
       return usuario;
     } catch (e) {
       _erro = mensagemErro(e);

@@ -130,7 +130,14 @@ class _CadastroViewState extends State<CadastroView> {
     );
     if (!mounted) return;
     if (usuario != null) {
-      Navigator.pushReplacementNamed(context, AppRouter.verificarEmail);
+      // Retira o cadastro da pilha: após criar a conta, a próxima
+      // etapa é confirmar o e-mail, não cadastrar novamente.
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRouter.verificarEmail,
+        (route) => false,
+        arguments: viewModel.aviso,
+      );
     } else {
       _mostrarMensagem(viewModel.erro ?? 'Não foi possível realizar o cadastro.');
     }

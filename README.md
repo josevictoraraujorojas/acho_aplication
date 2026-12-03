@@ -35,6 +35,18 @@ lib/
 
 **View** apresenta o formulário e recebe interações. **ViewModel** controla carregamento, validação e comandos. **Repository** coordena dados. **Service** chama o SDK Firebase. Models representam os dados compartilhados. Os Providers dos ViewModels ficam no Router; os serviços/repositórios são fornecidos no `main.dart`.
 
+## Convenções de código
+
+- **Arquitetura:** seguir as responsabilidades MVVM do guia oficial do Flutter. Views não acessam Firebase diretamente; ViewModels dependem de Repositories; Repositories delegam operações aos Services.
+- **Nomes:** preferir português para pastas, variáveis, métodos e classes de domínio criadas ou alteradas, por exemplo `verificarTelefone()`, `codigoEnviado`, `UsuarioRepository`. Preservar nomes exigidos pelo Flutter, SDK Firebase e APIs públicas, como `build`, `initState`, `Widget` e `ChangeNotifier`.
+- **Mudanças graduais:** renomear identificadores existentes apenas quando o código relacionado for modificado, com testes para evitar quebrar imports, serialização e compatibilidade.
+
+## Retorno do reCAPTCHA no Android
+
+O `MainActivity` em `android/app/src/main/AndroidManifest.xml` **não define `android:taskAffinity=""`**. No FlutterFire, há relato confirmado de que esse atributo podia impedir o retorno do navegador ao aplicativo após a validação reCAPTCHA do Firebase Authentication. A configuração usa a afinidade de tarefa padrão do Android.
+
+Ainda é necessário configurar SHA-1/SHA-256 no Console Firebase e utilizar uma imagem de emulador adequada. Caso o retorno continue falhando, inspecionar os logs e a URL que permanece aberta após o desafio.
+
 ## Fluxos implementados
 
 - **Cadastro:** nome, e-mail, celular com DDD, senha, confirmação e aceite dos termos. `FirebaseAuth.createUserWithEmailAndPassword` cria a conta e o Firestore salva o perfil em `usuarios/{uid}`. O número digitado fica em `telefonePendente` até o SMS ser confirmado.

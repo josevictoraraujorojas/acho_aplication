@@ -27,16 +27,6 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
   bool _confirmandoEmailCorrigido = false;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<VerificarEmailViewModel>().carregarEmailPendente();
-      }
-    });
-  }
-
-  @override
   void dispose() {
     _novoEmail.dispose();
     _emailConfirmacao.dispose();
@@ -77,7 +67,6 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
   }
 
   void _avancarCadastro(VerificarEmailViewModel viewModel) {
-    if (viewModel.aviso != null) _mostrarMensagem(viewModel.aviso!);
     Navigator.pushNamedAndRemoveUntil(
       context,
       viewModel.telefoneVerificado
@@ -149,7 +138,7 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
 
     return TelaAcesso(
       titulo: 'Verificar e-mail',
-      subtitulo: 'Etapa 1 de 2 · Confirme seu e-mail.',
+      subtitulo: 'Etapa 1 de 2 · Primeiro, confirme seu e-mail.',
       icone: Icons.mark_email_unread_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -167,9 +156,9 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
             viewModel.emailPendente == null
                 ? 'Enviamos um link de verificação para $emailDestino. '
                     'Abra o link e depois volte para continuar.'
-                : 'Enviamos um link de alteração para $emailDestino. '
-                    'Confirme o novo endereço pelo link recebido. '
-                    'Seu e-mail anterior só será substituído após a confirmação.',
+                : 'Solicitamos a correção para $emailDestino. '
+                    'Confirme esse endereço pelo link recebido. '
+                    'O perfil será salvo apenas após verificar também o celular.',
             style: const TextStyle(
               color: AppTheme.textoSecundario,
               height: 1.5,

@@ -1,17 +1,14 @@
+/// Perfil persistido somente após a confirmação do e-mail e do telefone.
 class UsuarioPerfil {
   const UsuarioPerfil({
     required this.uid,
     required this.nome,
     required this.email,
-    this.emailPendente,
-    this.telefone,
-    this.telefonePendente,
+    required this.telefone,
   });
 
   final String uid;
   final String nome;
-  final String? email;
-  final String? emailPendente;
-  final String? telefone;
-  final String? telefonePendente;
+  final String email;
+  final String telefone;
 }

@@ -1,55 +1,47 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// Armazena exclusivamente perfis com e-mail e telefone verificados.
 class FirestoreUsuarioService {
   FirestoreUsuarioService(this._firestore);
+
   final FirebaseFirestore _firestore;
 
-  DocumentReference<Map<String, dynamic>> _doc(String uid) =>
+  DocumentReference<Map<String, dynamic>> _documento(String uid) =>
       _firestore.collection('usuarios').doc(uid);
 
   Future<Map<String, dynamic>?> buscar(String uid) async =>
-      (await _doc(uid).get()).data();
+      (await _documento(uid).get()).data();
 
-  Future<void> criar({
+  Future<void> criarPerfilConfirmado({
     required String uid,
     required String nome,
-    required String? email,
-    String? emailPendente,
-    String? telefonePendente,
+    required String email,
+    required String telefone,
   }) async {
-    await _doc(uid).set({
+    await _documento(uid).set({
       'uid': uid,
       'nome': nome,
       'email': email,
-      'emailPendente': emailPendente,
-      'telefone': null,
-      'telefonePendente': telefonePendente,
+      'telefone': telefone,
       'criadoEm': FieldValue.serverTimestamp(),
       'atualizadoEm': FieldValue.serverTimestamp(),
     });
   }
 
-  /// Guarda apenas o endereço cuja confirmação ainda está pendente.
-  Future<void> atualizarEmailPendente(String uid, String novoEmail) async {
-    await _doc(uid).update({
-      'emailPendente': novoEmail,
-      'atualizadoEm': FieldValue.serverTimestamp(),
-    });
-  }
-
-  /// Promove o endereço confirmado e limpa o valor pendente na mesma operação.
-  Future<void> atualizarEmailVerificado(String uid, String novoEmail) async {
-    await _doc(uid).update({
-      'email': novoEmail,
-      'emailPendente': null,
-      'atualizadoEm': FieldValue.serverTimestamp(),
-    });
-  }
-
-  Future<void> confirmarTelefone(String uid, String telefone) async {
-    await _doc(uid).update({
+  /// Converte um perfil antigo/incompleto para a estrutura definitiva.
+  /// Não altera a data original de criação nem a identidade do documento.
+  Future<void> atualizarPerfilConfirmado({
+    required String uid,
+    required String nome,
+    required String email,
+    required String telefone,
+  }) async {
+    await _documento(uid).update({
+      'nome': nome,
+      'email': email,
       'telefone': telefone,
-      'telefonePendente': null,
+      'emailPendente': FieldValue.delete(),
+      'telefonePendente': FieldValue.delete(),
       'atualizadoEm': FieldValue.serverTimestamp(),
     });
   }

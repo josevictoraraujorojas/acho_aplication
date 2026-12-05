@@ -7,8 +7,8 @@ import 'cadastro_viewmodel.dart';
 
 /// Formulário de cadastro do Achô.
 ///
-/// Os campos e a validação funcionam localmente. O cadastro remoto
-/// será implementado quando o serviço de autenticação estiver disponível.
+/// Cria apenas a conta no Authentication. O telefone será solicitado
+/// na segunda etapa e o perfil Firestore só será criado após os dois contatos.
 class CadastroView extends StatefulWidget {
   const CadastroView({super.key});
 
@@ -23,14 +23,12 @@ class _CadastroViewState extends State<CadastroView> {
   final _senhaController = TextEditingController();
   final _nomeController = TextEditingController();
   final _emailController = TextEditingController();
-  final _telefoneController = TextEditingController();
 
   @override
   void dispose() {
     _senhaController.dispose();
     _nomeController.dispose();
     _emailController.dispose();
-    _telefoneController.dispose();
     super.dispose();
   }
 
@@ -125,7 +123,6 @@ class _CadastroViewState extends State<CadastroView> {
     final usuario = await viewModel.cadastrar(
       nome: _nomeController.text,
       email: _emailController.text,
-      telefone: _telefoneController.text,
       senha: _senhaController.text,
     );
     if (!mounted) return;
@@ -203,17 +200,6 @@ class _CadastroViewState extends State<CadastroView> {
                       controller: _emailController,
                       tipoTeclado: TextInputType.emailAddress,
                       preenchimentoAutomatico: const [AutofillHints.email],
-                    ),
-                    const SizedBox(height: 18),
-                    _campo(
-                      rotulo: 'Telefone',
-                      dica: '(DDD) 99999-9999',
-                      validator: viewModel.validarTelefone,
-                      controller: _telefoneController,
-                      tipoTeclado: TextInputType.phone,
-                      preenchimentoAutomatico: const [
-                        AutofillHints.telephoneNumber,
-                      ],
                     ),
                     const SizedBox(height: 18),
                     _campo(

@@ -2,66 +2,72 @@ import '../../domain/models/usuario_autenticado.dart';
 import '../../domain/models/usuario_perfil.dart';
 import '../services/firestore_usuario_service.dart';
 
+/// O Firestore recebe o perfil só após confirmar ambos os contatos no Auth.
 class UsuarioRepository {
-  UsuarioRepository(this._service);
-  final FirestoreUsuarioService _service;
+  UsuarioRepository(this._servico);
+
+  final FirestoreUsuarioService _servico;
 
   Future<UsuarioPerfil?> buscar(String uid) async {
-    final dados = await _service.buscar(uid);
+    final dados = await _servico.buscar(uid);
     if (dados == null) return null;
+
+    final email = dados['email'];
+    final telefone = dados['telefone'];
+    if (email is! String || email.isEmpty ||
+        telefone is! String || telefone.isEmpty) {
+      // Perfil legado ainda incompleto: não tratá-lo como concluído.
+      return null;
+    }
+
     return UsuarioPerfil(
       uid: uid,
-      nome: dados['nome'] as String? ?? '',
-      email: dados['email'] as String?,
-      emailPendente: dados['emailPendente'] as String?,
-      telefone: dados['telefone'] as String?,
-      telefonePendente: dados['telefonePendente'] as String?,
+      nome: dados['nome'] is String ? dados['nome'] as String : '',
+      email: email,
+      telefone: telefone,
     );
   }
 
-  Future<void> garantirPerfil(UsuarioAutenticado usuario, {
-    String? nome,
-    String? telefonePendente,
-  }) async {
-    if (await _service.buscar(usuario.uid) != null) return;
-    await _service.criar(
-      uid: usuario.uid,
-      nome: (nome ?? usuario.nome ?? '').trim(),
-      email: usuario.emailVerificado ? usuario.email : null,
-      emailPendente: usuario.emailVerificado ? null : usuario.email,
-      telefonePendente: telefonePendente,
-    );
-  }
-
-  /// Persiste o novo e-mail no campo pendente, sem tratá-lo como verificado.
-  /// Caso o perfil esteja ausente, cria-o primeiro com o endereço atual do Auth.
-  Future<void> salvarEmailPendente(
-    UsuarioAutenticado usuario,
-    String novoEmail,
-  ) async {
-    await garantirPerfil(usuario);
-    await _service.atualizarEmailPendente(usuario.uid, novoEmail.trim());
-  }
-
-  /// Atualiza o perfil só depois que o Firebase Auth confirmar o endereço.
-  Future<void> atualizarEmailVerificado(UsuarioAutenticado usuario) async {
-    if (!usuario.emailVerificado || usuario.email.isEmpty) {
-      throw StateError('Confirme o novo e-mail antes de salvar o perfil.');
-    }
-    final perfil = await buscar(usuario.uid);
-    if (perfil == null) {
-      await garantirPerfil(usuario);
-    } else if (perfil.email != usuario.email ||
-        perfil.emailPendente != null) {
-      await _service.atualizarEmailVerificado(usuario.uid, usuario.email);
-    }
-  }
-
-  Future<void> salvarTelefoneVerificado(UsuarioAutenticado usuario) async {
+  /// Conclui ou retoma o cadastro, preservando o UID do Authentication.
+  /// Não cria documentos de perfis para contas não verificadas.
+  Future<void> concluirCadastro(UsuarioAutenticado usuario) async {
     final telefone = usuario.telefoneVerificado;
-    if (telefone == null || telefone.isEmpty) {
-      throw StateError('O telefone ainda não foi verificado.');
+    if (!usuario.emailVerificado || usuario.email.trim().isEmpty ||
+        telefone == null || telefone.trim().isEmpty) {
+      throw StateError(
+        'Confirme o e-mail e o telefone antes de concluir o cadastro.',
+      );
     }
-    await _service.confirmarTelefone(usuario.uid, telefone);
+
+    final dadosAtuais = await _servico.buscar(usuario.uid);
+    final nomeAutenticacao = (usuario.nome ?? '').trim();
+    final nomeAtual = dadosAtuais?['nome'];
+    final nome = nomeAutenticacao.isNotEmpty
+        ? nomeAutenticacao
+        : (nomeAtual is String ? nomeAtual.trim() : '');
+
+    if (dadosAtuais == null) {
+      await _servico.criarPerfilConfirmado(
+        uid: usuario.uid,
+        nome: nome,
+        email: usuario.email,
+        telefone: telefone,
+      );
+      return;
+    }
+
+    final jaConcluido = dadosAtuais['email'] == usuario.email &&
+        dadosAtuais['telefone'] == telefone &&
+        dadosAtuais['nome'] == nome &&
+        !dadosAtuais.containsKey('emailPendente') &&
+        !dadosAtuais.containsKey('telefonePendente');
+
+    if (!jaConcluido) {
+      await _servico.atualizarPerfilConfirmado(
+        uid: usuario.uid,
+        nome: nome,
+        email: usuario.email,
+        telefone: telefone,
+      );
+    }
   }
-}

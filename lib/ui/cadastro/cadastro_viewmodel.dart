@@ -1,19 +1,15 @@
 import 'package:flutter/foundation.dart';
 
 import '../../data/repositories/autenticacao_repository.dart';
-import '../../data/repositories/usuario_repository.dart';
 import '../../domain/models/usuario_autenticado.dart';
 import '../core/utils/mensagem_erro.dart';
 
 class CadastroViewModel extends ChangeNotifier {
   CadastroViewModel({
     required AutenticacaoRepository autenticacaoRepository,
-    required UsuarioRepository usuarioRepository,
-  })  : _autenticacao = autenticacaoRepository,
-        _usuarios = usuarioRepository;
+  }) : _autenticacao = autenticacaoRepository;
 
   final AutenticacaoRepository _autenticacao;
-  final UsuarioRepository _usuarios;
   bool _aceitouTermos = false;
   bool _carregando = false;
   String? _erro;
@@ -42,13 +38,6 @@ class CadastroViewModel extends ChangeNotifier {
     return null;
   }
 
-  String? validarTelefone(String? valor) {
-    final digitos = (valor ?? '').replaceAll(RegExp(r'\D'), '');
-    if (digitos.isEmpty) return 'Informe seu telefone.';
-    if (digitos.length != 11) return 'Informe DDD e celular com 11 dígitos.';
-    return null;
-  }
-
   String? validarSenha(String? valor) {
     if (valor == null || valor.isEmpty) return 'Informe uma senha.';
     if (valor.length < 8) return 'Use pelo menos 8 caracteres.';
@@ -64,7 +53,6 @@ class CadastroViewModel extends ChangeNotifier {
   Future<UsuarioAutenticado?> cadastrar({
     required String nome,
     required String email,
-    required String telefone,
     required String senha,
   }) async {
     if (_carregando) return null;
@@ -101,24 +89,13 @@ class CadastroViewModel extends ChangeNotifier {
             'de verificação: ${mensagemErro(e)} Use "Reenviar link" nesta tela.';
       }
 
-      // O nome e o perfil são dados complementares: falhas aqui não
-      // fazem o usuário retornar ao formulário e criar outra conta.
+      // O nome é salvo no Firebase Authentication para poder criar
+      // o perfil definitivo somente após a confirmação do SMS.
       try {
         await _autenticacao.atualizarNome(nome);
       } catch (_) {
-        // O nome também será armazenado no Firestore abaixo.
-      }
-
-      try {
-        await _usuarios.garantirPerfil(
-          criado,
-          nome: nome,
-          telefonePendente:
-              '+55${telefone.replaceAll(RegExp(r'\D'), '')}',
-        );
-      } catch (_) {
-        _aviso ??= 'Sua conta foi criada. Não foi possível salvar o '
-            'perfil agora, mas você já pode confirmar o e-mail.';
+        _aviso ??= 'Sua conta foi criada, mas não foi possível salvar '
+            'seu nome agora. Você poderá completá-lo no perfil.';
       }
 
       return criado;

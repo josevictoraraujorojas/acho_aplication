@@ -7,7 +7,6 @@ void main() {
   test('CadastroViewModel notifica apenas quando o aceite dos termos muda', () {
     final viewModel = CadastroViewModel(
       autenticacaoRepository: AutenticacaoFake(),
-      usuarioRepository: UsuariosFake(),
     );
     var notificacoes = 0;
 

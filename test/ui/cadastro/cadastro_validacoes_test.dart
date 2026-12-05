@@ -7,7 +7,6 @@ void main() {
   group('Validações do cadastro', () {
     final viewModel = CadastroViewModel(
       autenticacaoRepository: AutenticacaoFake(),
-      usuarioRepository: UsuariosFake(),
     );
 
     test('nome é obrigatório', () {
@@ -18,11 +17,6 @@ void main() {
     test('e-mail deve ter formato válido', () {
       expect(viewModel.validarEmail('ana'), isNotNull);
       expect(viewModel.validarEmail('ana@exemplo.com'), isNull);
-    });
-
-    test('telefone exige DDD e 10 ou 11 dígitos', () {
-      expect(viewModel.validarTelefone('1234'), isNotNull);
-      expect(viewModel.validarTelefone('(64) 99999-9999'), isNull);
     });
 
     test('senha deve conter ao menos 8 caracteres', () {

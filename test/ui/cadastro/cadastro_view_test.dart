@@ -15,7 +15,7 @@ void main() {
 
     expect(find.text('Criar conta'), findsOneWidget);
     expect(find.text('Nome completo'), findsOneWidget);
-    expect(find.text('Telefone'), findsOneWidget);
+    expect(find.text('Telefone'), findsNothing);
 
     final checkbox = find.byType(Checkbox);
     await tester.ensureVisible(checkbox);

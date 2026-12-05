@@ -6,110 +6,108 @@ import 'package:acho_aplication/domain/models/usuario_autenticado.dart';
 
 class _FirestoreUsuarioTeste extends Fake implements FirestoreUsuarioService {
   Map<String, dynamic>? documento;
-  bool atualizouEmailPendente = false;
-  bool promoveuEmail = false;
+  int criacoes = 0;
+  int atualizacoes = 0;
 
   @override
   Future<Map<String, dynamic>?> buscar(String uid) async => documento;
 
   @override
-  Future<void> criar({
+  Future<void> criarPerfilConfirmado({
     required String uid,
     required String nome,
-    required String? email,
-    String? emailPendente,
-    String? telefonePendente,
+    required String email,
+    required String telefone,
   }) async {
+    criacoes++;
     documento = {
       'uid': uid,
       'nome': nome,
       'email': email,
-      'emailPendente': emailPendente,
-      'telefone': null,
-      'telefonePendente': telefonePendente,
+      'telefone': telefone,
     };
   }
 
   @override
-  Future<void> atualizarEmailPendente(String uid, String novoEmail) async {
-    atualizouEmailPendente = true;
-    documento!['emailPendente'] = novoEmail;
-  }
-
-  @override
-  Future<void> atualizarEmailVerificado(String uid, String novoEmail) async {
-    promoveuEmail = true;
-    documento!['email'] = novoEmail;
-    documento!['emailPendente'] = null;
+  Future<void> atualizarPerfilConfirmado({
+    required String uid,
+    required String nome,
+    required String email,
+    required String telefone,
+  }) async {
+    atualizacoes++;
+    documento = {
+      'uid': uid,
+      'nome': nome,
+      'email': email,
+      'telefone': telefone,
+    };
   }
 }
 
 void main() {
-  const usuarioNaoVerificado = UsuarioAutenticado(
+  const incompleto = UsuarioAutenticado(
     uid: 'usuario1',
-    email: 'incorreto@exemplo.com',
+    email: 'email@exemplo.com',
     emailVerificado: false,
   );
+  const completo = UsuarioAutenticado(
+    uid: 'usuario1',
+    nome: 'Pessoa teste',
+    email: 'email@exemplo.com',
+    emailVerificado: true,
+    telefoneVerificado: '+5564999999999',
+  );
 
-  test('Cadastro cria e-mail pendente sem marcar como confirmado', () async {
+  test('Não cria Firestore antes de verificar email e telefone', () async {
     final servico = _FirestoreUsuarioTeste();
     final repositorio = UsuarioRepository(servico);
 
-    await repositorio.garantirPerfil(
-      usuarioNaoVerificado,
-      nome: 'Pessoa teste',
-      telefonePendente: '+5564999999999',
-    );
-
-    expect(servico.documento!['email'], isNull);
-    expect(servico.documento!['emailPendente'], 'incorreto@exemplo.com');
-    expect(servico.documento!['telefonePendente'], '+5564999999999');
+    await expectLater(repositorio.concluirCadastro(incompleto), throwsStateError);
+    expect(servico.criacoes, 0);
+    expect(servico.atualizacoes, 0);
   });
 
-  test('Corrigir e-mail atualiza apenas o endereço pendente', () async {
+  test('Cria perfil com ambos os contatos verificados', () async {
     final servico = _FirestoreUsuarioTeste();
     final repositorio = UsuarioRepository(servico);
 
-    await repositorio.salvarEmailPendente(
-      usuarioNaoVerificado,
-      'corrigido@exemplo.com',
-    );
-
-    expect(servico.atualizouEmailPendente, isTrue);
-    expect(servico.documento!['email'], isNull);
-    expect(servico.documento!['emailPendente'], 'corrigido@exemplo.com');
+    await repositorio.concluirCadastro(completo);
+    expect(servico.criacoes, 1);
+    expect(servico.documento!['nome'], 'Pessoa teste');
+    expect(servico.documento!['email'], 'email@exemplo.com');
+    expect(servico.documento!['telefone'], '+5564999999999');
   });
 
-  test('Após confirmação, promove o e-mail e limpa o pendente', () async {
+  test('Repetir conclusão não recria perfil existente', () async {
     final servico = _FirestoreUsuarioTeste();
     final repositorio = UsuarioRepository(servico);
-    await repositorio.salvarEmailPendente(
-      usuarioNaoVerificado,
-      'corrigido@exemplo.com',
-    );
 
-    const usuarioVerificado = UsuarioAutenticado(
-      uid: 'usuario1',
-      email: 'corrigido@exemplo.com',
-      emailVerificado: true,
-    );
-    await repositorio.atualizarEmailVerificado(usuarioVerificado);
+    await repositorio.concluirCadastro(completo);
+    await repositorio.concluirCadastro(completo);
 
-    expect(servico.promoveuEmail, isTrue);
-    expect(servico.documento!['email'], 'corrigido@exemplo.com');
-    expect(servico.documento!['emailPendente'], isNull);
+    expect(servico.criacoes, 1);
+    expect(servico.atualizacoes, 0);
   });
 
-  test('Nunca promove um e-mail ainda não verificado', () async {
-    final servico = _FirestoreUsuarioTeste();
+  test('Perfil legado incompleto é convertido após as confirmações', () async {
+    final servico = _FirestoreUsuarioTeste()
+      ..documento = {
+        'uid': 'usuario1',
+        'nome': 'Pessoa teste',
+        'email': null,
+        'emailPendente': 'email@exemplo.com',
+        'telefone': null,
+        'telefonePendente': '+5564999999999',
+        'criadoEm': 'preservado',
+      };
     final repositorio = UsuarioRepository(servico);
-    await repositorio.garantirPerfil(usuarioNaoVerificado);
 
-    await expectLater(
-      repositorio.atualizarEmailVerificado(usuarioNaoVerificado),
-      throwsStateError,
-    );
-    expect(servico.promoveuEmail, isFalse);
-    expect(servico.documento!['email'], isNull);
+    await repositorio.concluirCadastro(completo);
+
+    expect(servico.atualizacoes, 1);
+    expect(servico.documento!['email'], 'email@exemplo.com');
+    expect(servico.documento!['telefone'], '+5564999999999');
+    expect(servico.documento!.containsKey('emailPendente'), isFalse);
   });
 }

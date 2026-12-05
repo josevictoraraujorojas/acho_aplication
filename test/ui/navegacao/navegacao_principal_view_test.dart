@@ -34,6 +34,7 @@ class _UsuariosTeste extends Fake implements UsuarioRepository {
   @override
   Future<UsuarioPerfil?> buscar(String uid) async => const UsuarioPerfil(
         uid: 'u1', nome: 'Usuário do Achô', email: 'teste@exemplo.com',
+        telefone: '+5564999999999',
       );
 }
 

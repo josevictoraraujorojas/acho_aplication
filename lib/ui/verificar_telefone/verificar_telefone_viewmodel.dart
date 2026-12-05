@@ -4,80 +4,102 @@ import '../../data/repositories/autenticacao_repository.dart';
 import '../../data/repositories/usuario_repository.dart';
 import '../core/utils/mensagem_erro.dart';
 
+/// Segunda etapa: depois de verificar o SMS, cria o perfil definitivo.
 class VerificarTelefoneViewModel extends ChangeNotifier {
   VerificarTelefoneViewModel(this._autenticacao, this._usuarios);
+
   final AutenticacaoRepository _autenticacao;
   final UsuarioRepository _usuarios;
 
   bool _carregando = false;
   bool _confirmado = false;
+  bool _telefoneVinculado = false;
   String? _erro;
   String? _verificacaoId;
   String? _telefone;
 
   bool get carregando => _carregando;
   bool get confirmado => _confirmado;
+  bool get telefoneVinculado => _telefoneVinculado;
   bool get codigoEnviado => _verificacaoId != null;
   String? get erro => _erro;
   String? get telefone => _telefone;
 
-  /// Retoma a gravação do e-mail corrigido quando o usuário chega à
-  /// etapa de telefone. O endereço já foi verificado no Authentication;
-  /// portanto, não é necessário cadastrar ou confirmar o e-mail novamente.
-  Future<String?> obterTelefonePendente() async {
-    final usuario = _autenticacao.usuarioAtual;
-    if (usuario == null) return null;
-    _erro = null;
-
-    if (usuario.emailVerificado) {
-      try {
-        await _usuarios.atualizarEmailVerificado(usuario);
-      } catch (falha) {
-        _erro = 'Não foi possível sincronizar o perfil: '
-            '${mensagemErro(falha)}';
-        notifyListeners();
-      }
-    }
-
-    try {
-      final perfil = await _usuarios.buscar(usuario.uid);
-      return perfil?.telefonePendente;
-    } catch (falha) {
-      _erro = 'Não foi possível consultar o perfil: '
-          '${mensagemErro(falha)}';
-      notifyListeners();
-      return null;
-    }
+  String? validarTelefone(String numero) {
+    final digitos = numero.replaceAll(RegExp(r'\D'), '');
+    final nacional = digitos.startsWith('55') && digitos.length == 13
+        ? digitos.substring(2) : digitos;
+    return RegExp(r'^\d{11}$').hasMatch(nacional)
+        ? null : 'Informe um celular com DDD e 11 dígitos.';
   }
 
-  Future<void> enviarCodigo(String telefone) async {
+  String normalizarTelefone(String numero) {
+    final digitos = numero.replaceAll(RegExp(r'\D'), '');
+    final nacional = digitos.startsWith('55') && digitos.length == 13
+        ? digitos.substring(2) : digitos;
+    return '+55$nacional';
+  }
+
+  /// Retoma uma conta cujo SMS já foi confirmado, mas não persistido.
+  Future<void> verificarSituacao() async {
+    final usuario = _autenticacao.usuarioAtual;
+    if (usuario == null) {
+      _erro = 'Sua sessão terminou. Entre novamente para continuar.';
+      notifyListeners();
+      return;
+    }
+    _telefoneVinculado = usuario.telefoneVerificado != null;
+    if (_telefoneVinculado) await concluirCadastro();
+  }
+
+  Future<void> enviarCodigo(String numero) async {
     if (_carregando) return;
+    if (_autenticacao.usuarioAtual?.telefoneVerificado != null) {
+      _telefoneVinculado = true;
+      await concluirCadastro();
+      return;
+    }
+    final validacao = validarTelefone(numero);
+    if (validacao != null) {
+      _erro = validacao;
+      notifyListeners();
+      return;
+    }
+
     _carregando = true;
     _erro = null;
-    _telefone = telefone;
+    _telefone = normalizarTelefone(numero);
     _verificacaoId = null;
     notifyListeners();
+
     try {
       await _autenticacao.solicitarSms(
-        telefone: telefone,
+        telefone: _telefone!,
         codigoEnviado: (id) {
           _verificacaoId = id;
           _carregando = false;
           notifyListeners();
         },
         confirmadoAutomaticamente: () async {
-          await _persistirTelefone();
-          _carregando = false;
-          notifyListeners();
+          try {
+            _telefoneVinculado = true;
+            await _finalizarPerfilConfirmado();
+          } catch (falha) {
+            _erro = 'O número foi confirmado, mas não foi possível '
+                'concluir o perfil: ' + mensagemErro(falha);
+          } finally {
+            _carregando = false;
+            notifyListeners();
+          }
         },
-        erro: (e) {
-          _erro = mensagemErro(e);
+        erro: (falha) {
+          _erro = mensagemErro(falha);
           _carregando = false;
           notifyListeners();
         },
       );
-    } catch (e) {
-      _erro = mensagemErro(e);
+    } catch (falha) {
+      _erro = mensagemErro(falha);
       _carregando = false;
       notifyListeners();
     }
@@ -85,8 +107,13 @@ class VerificarTelefoneViewModel extends ChangeNotifier {
 
   Future<void> confirmarCodigo(String codigo) async {
     if (_carregando) return;
+    if (_autenticacao.usuarioAtual?.telefoneVerificado != null) {
+      _telefoneVinculado = true;
+      await concluirCadastro();
+      return;
+    }
     if (_verificacaoId == null) {
-      _erro = 'Solicite o envio do código primeiro.';
+      _erro = 'Primeiro, solicite o código de verificação.';
       notifyListeners();
       return;
     }
@@ -95,21 +122,51 @@ class VerificarTelefoneViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       await _autenticacao.confirmarSms(_verificacaoId!, codigo.trim());
-      await _persistirTelefone();
-    } catch (e) {
-      _erro = mensagemErro(e);
+      _telefoneVinculado = true;
+      await _finalizarPerfilConfirmado();
+    } catch (falha) {
+      if (_autenticacao.usuarioAtual?.telefoneVerificado != null) {
+        _telefoneVinculado = true;
+      }
+      _erro = _telefoneVinculado
+          ? 'Telefone confirmado, mas não foi possível concluir '
+              'o perfil: ' + mensagemErro(falha)
+          : mensagemErro(falha);
     } finally {
       _carregando = false;
       notifyListeners();
     }
   }
 
-  Future<void> _persistirTelefone() async {
+  /// Retenta salvar o perfil sem enviar outro código SMS.
+  Future<void> concluirCadastro() async {
+    if (_carregando) return;
+    _carregando = true;
+    _erro = null;
+    notifyListeners();
+    try {
+      await _finalizarPerfilConfirmado();
+    } catch (falha) {
+      _erro = 'Não foi possível salvar seu perfil: ' +
+          mensagemErro(falha) + ' Tente novamente.';
+    } finally {
+      _carregando = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _finalizarPerfilConfirmado() async {
     final usuario = _autenticacao.usuarioAtual;
-    if (usuario == null) throw StateError('Faça login novamente.');
-    await _usuarios.garantirPerfil(usuario);
-    await _usuarios.salvarTelefoneVerificado(usuario);
+    if (usuario == null) {
+      throw StateError('Sua sessão terminou. Entre novamente.');
+    }
+    _telefoneVinculado = usuario.telefoneVerificado != null;
+    if (!usuario.emailVerificado || !_telefoneVinculado) {
+      throw StateError('Confirme seu e-mail e telefone primeiro.');
+    }
+    await _usuarios.concluirCadastro(usuario);
     _confirmado = true;
+    _erro = null;
     notifyListeners();
   }
 }

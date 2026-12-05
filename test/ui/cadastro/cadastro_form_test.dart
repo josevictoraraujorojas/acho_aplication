@@ -14,7 +14,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(Form), findsOneWidget);
-    expect(find.byType(TextFormField), findsNWidgets(5));
+    expect(find.byType(TextFormField), findsNWidgets(4));
 
     final botao = find.widgetWithText(FilledButton, 'Criar minha conta');
     await tester.ensureVisible(botao);
@@ -24,7 +24,6 @@ void main() {
 
     expect(find.text('Informe seu nome completo.'), findsOneWidget);
     expect(find.text('Informe seu e-mail.'), findsOneWidget);
-    expect(find.text('Informe seu telefone.'), findsOneWidget);
     expect(find.text('Informe uma senha.'), findsOneWidget);
     expect(find.text('Confirme sua senha.'), findsOneWidget);
   });

@@ -113,101 +113,37 @@ O arquivo `firestore.rules` recebeu regras de **somente leitura** para
 **Revise e publique as regras no Firebase antes de testar as consultas.**
 Não existem ainda permissões de escrita, pois a tela de Publicar não foi criada.
 
-## Fluxos implementados
+## Fluxo de cadastro e persistência
 
-- **Cadastro:** nome, e-mail, celular com DDD, senha, confirmação e aceite dos termos. `FirebaseAuth.createUserWithEmailAndPassword` cria a conta e o Firestore salva o perfil em `usuarios/{uid}`. O número digitado fica em `telefonePendente` até o SMS ser confirmado.
-- **Login:** e-mail/senha e Google (requer habilitar o provedor Google e configurar as assinaturas Android).
-- **Recuperação:** envia e-mail de recuperação pelo Firebase. O link usa a página/ação configurada no Firebase; a rota `/nova-senha` recebe um `oobCode`, mas **deep linking ainda não está conectado** ao link enviado por e-mail.
-- **Verificação de e-mail:** Firebase envia **link de confirmação**. O Figma desenha seis campos para um código; o Firebase Auth não gera esse código para verificação de e-mail nesse fluxo. A tela exibe o procedimento real com opção de conferir e reenviar link.
-- **Verificação de telefone:** Firebase envia SMS real, recebe código de 6 dígitos e vincula o número à **mesma conta**. Não cria uma segunda conta de telefone. No Web, o Firebase pode solicitar reCAPTCHA.
-- **Conta confirmada:** exibe conclusão. O botão volta para a tela inicial de boas-vindas porque a tela principal do Achô ainda não foi implementada.
+- **Criar conta:** formulário solicita nome, e-mail, senha, confirmação de senha e aceite de termos. O Authentication cria a conta e armazena o nome no `displayName`; não há escrita no Firestore.
+- **Verificar e-mail:** envia link ao endereço do Authentication. A opção de corrigir endereço permanece na tela de cadastro, sem criar novo documento. Uma troca confirmada pode exigir renovar a sessão; nesse caso, a própria tela solicita a senha cadastrada.
+- **Confirmar telefone:** somente nesta etapa solicita o número de celular com DDD; envia SMS e vincula o número à mesma conta no Authentication.
+- **Concluir perfil:** quando o Authentication confirma os dois contatos, o repositório grava `usuarios/{uid}` com o nome, e-mail e telefone definitivos, sem campos pendentes.
+- **Recuperação:** se o SMS foi confirmado mas o Firestore falhou, é possível tentar concluir o perfil sem solicitar outro SMS.
+- **Login:** suporta e-mail/senha e Google; para contas já totalmente verificadas, tenta recuperar o perfil ausente ou legado. Contas sem um dos contatos confirmados continuam na etapa correspondente.
+- **Principal:** após a conclusão, o usuário pode acessar Início, Buscar, Perfil e as abas de desenvolvimento futuro. O logout continua na tela de Perfil.
 
-O app não cria documentos públicos de perfis, objetos ou devoluções nesta etapa. O Cloud Storage já pode estar configurado, mas seu uso será implementado com as publicações.
+### Modelo definitivo do Firestore
 
-## Corrigir e-mail digitado incorretamente
-
-Na tela **Verificar e-mail**, o usuário pode tocar em **E-mail incorreto? Alterar e-mail**, informar um endereço válido e solicitar um link para ele.
-
-- `VerificarEmailView`: mostra o campo e o estado da solicitação.
-- `VerificarEmailViewModel`: valida e coordena a troca, reenvio e confirmação.
-- `AutenticacaoRepository` / `FirebaseAuthService`: executam `verifyBeforeUpdateEmail`. O endereço só é modificado no Firebase Authentication após o usuário abrir o link no novo e-mail.
-- `UsuarioRepository` / `FirestoreUsuarioService`: após confirmar o novo e-mail, sincronizam o campo `email` na coleção privada `usuarios/{uid}`.
-- `firestore.rules`: permite atualizar apenas o e-mail e a data, desde que `request.auth.token.email_verified` seja verdadeiro e o endereço seja igual ao do Authentication. **Essas regras precisam ser revisadas e publicadas no Firebase Console ou deploy para funcionarem.**
-
-A alteração não cria outra conta e mantém o UID. Se o link da troca ainda estiver pendente, **Reenviar link de verificação** volta a solicitar o link para o novo endereço durante a sessão atual. Se o aplicativo for reiniciado antes da confirmação, informe novamente o novo e-mail para solicitar o link: a alteração pendente não fica gravada no Firestore. Caso o SDK exija autenticação recente, saia e entre novamente com a conta existente.
-
-
-### Concluir cadastro após corrigir e-mail
-
-O usuário pode corrigir um e-mail digitado incorretamente **na própria tela
-de verificação do cadastro**, sem voltar para o login.
-
-1. `verifyBeforeUpdateEmail()` envia um link para o novo endereço.
-2. Depois de abrir o link, o usuário toca em **Já confirmei meu e-mail**.
-3. A tela de cadastro apresenta os campos **e-mail corrigido** e
-   **senha do cadastro**. A senha é solicitada novamente apenas para
-   atualizar a sessão, pois o Firebase pode invalidar a sessão anterior.
-4. O `VerificarEmailViewModel` autentica temporariamente via
-   `AutenticacaoRepository.entrar()` e compara o UID com o da conta
-   iniciada no cadastro, sem criar outro usuário.
-5. Só avança à etapa de telefone quando `emailVerificado` for verdadeiro.
-   O `UsuarioRepository` tenta sincronizar o e-mail no Firestore sem
-   bloquear o fluxo em caso de indisponibilidade do banco.
-
-A senha não é armazenada pelo ViewModel nem persistida. Se a conta não
-estiver verificada, o formulário continua na mesma tela de cadastro.
-Se o usuário reabrir o app após confirmar o link, poderá informar o
-endereço corrigido e a senha na etapa de confirmação, sem criar nova conta.
-
-## E-mail pendente durante o cadastro
-
-A coleção privada `usuarios/{uid}` diferencia o endereço ainda não verificado
-(`emailPendente`) do endereço confirmado (`email`). Ao cadastrar:
-`email = null` e `emailPendente = endereço digitado`; após a confirmação
-no Authentication, a operação de atualização atribui `email` ao endereço
-verificado e limpa `emailPendente` na mesma escrita. O número de telefone
-mantém o comportamento equivalente.
-
-Ao corrigir o e-mail na própria tela de cadastro, a solicitação de
-`verifyBeforeUpdateEmail` é seguida do registro do novo
-`emailPendente` no Firestore. O endereço confirmado anterior nunca é
-substituído por um endereço não verificado. Contas antigas também são
-atendidas, pois a promoção elimina o campo pendente mesmo se o documento
-já existir no formato anterior.
-
-**Importante:** o campo pendente não elimina a necessidade eventual de
-renovar o token do Firebase Authentication: a troca do endereço no Auth
-pode invalidar a sessão antiga. Quando necessário, o próprio formulário
-de verificação solicita a senha do cadastro sem redirecionar ao login.
-Não foi criado outro usuário. O botão de sair foi removido apenas da
-etapa de confirmação de e-mail do cadastro; o Perfil continua com logout.
-
-As regras atualizadas em `firestore.rules` precisam ser publicadas no
-Firebase Console antes dos testes. Sem elas, o Firestore rejeitará a
-criação ou atualização de `emailPendente`.
-
-## Modelo do Firestore
-
-Coleção privada `usuarios`:
 ```text
 usuarios/{uid}
   uid: string
   nome: string
-  email: string | null                   # confirmado no Firebase Auth
-  emailPendente: string | null           # ainda não confirmado
-  telefone: string | null               # só depois da verificação do Firebase Auth
-  telefonePendente: string | null       # acesso privado, nunca exibir como contato público
+  email: string
+  telefone: string
   criadoEm: timestamp
   atualizadoEm: timestamp
 ```
 
-A senha **nunca** é salva no Firestore. O e-mail e celular são verificados pelo **Firebase Authentication**; o Firestore apenas mantém os dados do perfil.
+Não é criado nenhum documento `usuarios/{uid}` durante a verificação de e-mail. A senha nunca é gravada no Firestore. Perfis antigos com `emailPendente` ou `telefonePendente` podem ser migrados na conclusão, preservando o UID e a data de criação.
 
-O arquivo `firestore.rules` contém regras de referência restritivas. **Elas ainda não foram publicadas no projeto Firebase.** Revise-as no Console/Emulator e publique somente depois de testar todas as operações. Por exemplo:
-```bash
-firebase deploy --only firestore:rules
-```
-Esse comando altera as regras do projeto remoto: não execute sem revisar as permissões.
+**Obrigatório:** publicar as novas regras de `firestore.rules` no Firebase Console antes de testar o cadastro. O código do GitHub não altera automaticamente as regras do projeto.
+
+### Operações de autenticação adicionais
+
+- A recuperação de senha envia um link ao e-mail. O deep link de `/nova-senha` ainda não foi conectado.
+- A verificação de telefone vincula o número ao usuário existente; no Android pode exigir reCAPTCHA. O Firebase Authentication retém a conta mesmo antes da conclusão do Firestore.
+- Em alteração de e-mail, a sessão antiga pode expirar e exigir autenticação novamente; a UI mantém essa operação na etapa de verificação.
 
 ## Preparação do Firebase Console
 

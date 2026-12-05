@@ -4,11 +4,17 @@ import 'package:provider/provider.dart';
 import '../../app/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/cartao_publicacao.dart';
-import '../core/widgets/navegacao_principal.dart';
 import 'principal_viewmodel.dart';
 
 class PrincipalView extends StatefulWidget {
-  const PrincipalView({super.key});
+  const PrincipalView({
+    super.key,
+    required this.aoBuscar,
+    required this.aoPublicar,
+  });
+
+  final VoidCallback aoBuscar;
+  final VoidCallback aoPublicar;
 
   @override
   State<PrincipalView> createState() => _PrincipalViewState();
@@ -24,29 +30,18 @@ class _PrincipalViewState extends State<PrincipalView> {
     });
   }
 
-  void _buscar() => Navigator.pushNamed(context, AppRouter.buscar);
+  void _buscar() => widget.aoBuscar();
 
   void _abrirDetalhes(String id) => Navigator.pushNamed(
         context, AppRouter.detalhesObjeto, arguments: id,
       );
 
-  void _avisarFuncionalidade() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('A publicação de objetos será implementada na próxima etapa.'),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<PrincipalViewModel>();
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      bottomNavigationBar: const NavegacaoPrincipal(aba: AbaPrincipal.inicio),
-      body: SafeArea(
-        child: RefreshIndicator(
+    return SafeArea(
+      child: RefreshIndicator(
           onRefresh: () => context.read<PrincipalViewModel>().carregar(),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
@@ -147,7 +142,7 @@ class _PrincipalViewState extends State<PrincipalView> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: FilledButton(
-                        onPressed: _avisarFuncionalidade,
+                        onPressed: widget.aoPublicar,
                         style: FilledButton.styleFrom(
                           minimumSize: const Size(100, 36),
                           backgroundColor: Colors.white,
@@ -211,7 +206,6 @@ class _PrincipalViewState extends State<PrincipalView> {
                     ),
                 ],
             ],
-          ),
         ),
       ),
     );

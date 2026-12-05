@@ -3,10 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../data/repositories/autenticacao_repository.dart';
 import '../data/repositories/publicacoes_repository.dart';
-import '../ui/principal/principal_view.dart';
 import '../ui/principal/principal_viewmodel.dart';
-import '../ui/buscar/buscar_view.dart';
 import '../ui/buscar/buscar_viewmodel.dart';
+import '../ui/navegacao/navegacao_principal_view.dart';
+import '../ui/navegacao/navegacao_principal_viewmodel.dart';
+import '../ui/perfil/perfil_viewmodel.dart';
 import '../ui/detalhes_objeto/detalhes_objeto_view.dart';
 import '../ui/detalhes_objeto/detalhes_objeto_viewmodel.dart';
 import '../data/repositories/usuario_repository.dart';
@@ -68,6 +69,39 @@ class AppRouter {
     );
   }
 
+  /// Uma única instância de BottomNavigationBar administra as cinco abas.
+  /// O Router injeta os ViewModels; a View decide qual conteúdo mostrar.
+  static Widget _areaPrincipal(
+    BuildContext contexto, {
+    AbaPrincipal abaInicial = AbaPrincipal.inicio,
+  }) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<NavegacaoPrincipalViewModel>(
+          create: (_) => NavegacaoPrincipalViewModel(abaInicial: abaInicial),
+        ),
+        ChangeNotifierProvider<PrincipalViewModel>(
+          create: (contexto) => PrincipalViewModel(
+            contexto.read<PublicacoesRepository>(),
+          ),
+        ),
+        ChangeNotifierProvider<BuscarViewModel>(
+          create: (contexto) => BuscarViewModel(
+            contexto.read<PublicacoesRepository>(),
+          ),
+        ),
+        ChangeNotifierProvider<PerfilViewModel>(
+          create: (contexto) => PerfilViewModel(
+            contexto.read<AutenticacaoRepository>(),
+            contexto.read<UsuarioRepository>(),
+            contexto.read<PublicacoesRepository>(),
+          ),
+        ),
+      ],
+      child: const NavegacaoPrincipalView(),
+    );
+  }
+
   static Route<dynamic> gerarRota(RouteSettings settings) {
     switch (settings.name) {
       case boasVindas:
@@ -96,12 +130,7 @@ class AppRouter {
               );
             }
             if (usuario != null) {
-              return ChangeNotifierProvider(
-                create: (ctx) => PrincipalViewModel(
-                  ctx.read<PublicacoesRepository>(),
-                ),
-                child: const PrincipalView(),
-              );
+              return _areaPrincipal(context);
             }
             return ChangeNotifierProvider(
               create: (_) => BoasVindasViewModel(),
@@ -110,42 +139,6 @@ class AppRouter {
           },
         );
       case principal:
-        return MaterialPageRoute(
-          settings: settings,
-          builder: (context) {
-            final usuario = context.read<AutenticacaoRepository>().usuarioAtual;
-            if (usuario == null) {
-              return ChangeNotifierProvider(
-                create: (_) => BoasVindasViewModel(),
-                child: const BoasVindasView(),
-              );
-            }
-            if (!usuario.emailVerificado) {
-              return ChangeNotifierProvider(
-                create: (ctx) => VerificarEmailViewModel(
-                  ctx.read<AutenticacaoRepository>(),
-                  ctx.read<UsuarioRepository>(),
-                ),
-                child: const VerificarEmailView(),
-              );
-            }
-            if (usuario.telefoneVerificado == null) {
-              return ChangeNotifierProvider(
-                create: (ctx) => VerificarTelefoneViewModel(
-                  ctx.read<AutenticacaoRepository>(),
-                  ctx.read<UsuarioRepository>(),
-                ),
-                child: const VerificarTelefoneView(),
-              );
-            }
-            return ChangeNotifierProvider(
-              create: (ctx) => PrincipalViewModel(
-                ctx.read<PublicacoesRepository>(),
-              ),
-              child: const PrincipalView(),
-            );
-          },
-        );
       case buscar:
         return MaterialPageRoute(
           settings: settings,
@@ -155,11 +148,11 @@ class AppRouter {
                 usuario.telefoneVerificado == null) {
               return _acessoPendente(context);
             }
-            return ChangeNotifierProvider(
-              create: (ctx) => BuscarViewModel(
-                ctx.read<PublicacoesRepository>(),
-              ),
-              child: const BuscarView(),
+            return _areaPrincipal(
+              context,
+              abaInicial: settings.name == buscar
+                  ? AbaPrincipal.buscar
+                  : AbaPrincipal.inicio,
             );
           },
         );

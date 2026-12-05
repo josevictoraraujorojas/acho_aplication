@@ -47,6 +47,34 @@ O `MainActivity` em `android/app/src/main/AndroidManifest.xml` **não define `an
 
 Ainda é necessário configurar SHA-1/SHA-256 no Console Firebase e utilizar uma imagem de emulador adequada. Caso o retorno continue falhando, inspecionar os logs e a URL que permanece aberta após o desafio.
 
+## Navegação principal e perfil
+
+A área autenticada utiliza **um único `Scaffold` com `BottomNavigationBar`** em
+`ui/navegacao/navegacao_principal_view.dart`.
+O `NavegacaoPrincipalViewModel` mantém a aba selecionada e usa `switch case`
+para identificar os índices 0–4: Início, Buscar, Publicar, Avisos e Perfil.
+A navegação não cria rotas novas para cada toque na barra; um `IndexedStack`
+preserva o estado das abas já visitadas e carrega cada tela na primeira visita.
+
+As abas mantêm Views separadas e seus ViewModels independentes:
+- Início: `PrincipalView` / `PrincipalViewModel`;
+- Buscar: `BuscarView` / `BuscarViewModel`;
+- Perfil: `PerfilView` / `PerfilViewModel`;
+- Publicar e Avisos: Views independentes com aviso de implementação futura.
+
+**Perfil (Figma):** nome e telefone são obtidos da conta autenticada e do
+documento privado `usuarios/{uid}`. A quantidade de publicações é uma contagem
+real na coleção `publicacoes`; devoluções aparecem com "—" até essa
+funcionalidade ter dados reais. Os atalhos Minhas publicações e Editar perfil
+informam que ainda não foram desenvolvidos. Redefinir senha abre a recuperação
+por e-mail já existente. A opção **Sair da conta** pede confirmação, executa
+`AutenticacaoRepository.sair()` via ViewModel e limpa a navegação autenticada,
+retornando às boas-vindas.
+
+O `AppRouter` continua responsável pelas rotas externas (login, cadastro,
+detalhe etc.) e pela injeção dos ViewModels com Provider. O Service do
+Firebase permanece na camada Data.
+
 ## Seção principal (Figma)
 
 Foram implementadas as telas **Início**, **Buscar e filtrar** e **Detalhes do objeto**.
@@ -75,8 +103,8 @@ Nunca inclua senha, e-mail, telefone nem informações privadas do usuário em
 - **Buscar:** lista até 40 publicações recentes e filtra localmente por título,
   local e tipo (Todos/Achados/Perdidos). Não é pesquisa global nem paginada.
 - **Detalhes:** consulta o documento por ID e mostra os campos públicos.
-- **Barra inferior:** Início e Buscar funcionam; Publicar, Avisos e Perfil
-  exibem uma mensagem informando que serão implementados.
+- **Barra inferior:** Início, Buscar e Perfil funcionam no contêiner compartilhado;
+  Publicar e Avisos têm telas próprias de estado pendente.
 - **Solicitar devolução:** o botão está presente no detalhe dos achados, mas
   a solicitação será implementada junto às regras de devolução e autorização.
 
@@ -154,7 +182,7 @@ Antes de puxar o GitHub, salve quaisquer alterações locais. `flutter pub get` 
 ## Pendências funcionais
 
 - Conectar deep links de redefinição de senha à `/nova-senha`.
-- Implementar a tela principal e proteção de rotas baseadas em autenticação e verificação.
+- Expandir telas de Perfil e Publicar, mantendo a navegação principal atual.
 - Implementar publicação e imagens no Storage com regras próprias.
 - Implementar regras, consentimento e fluxo explícito de compartilhamento do telefone **apenas após autorização**.
 - Revisar tratamentos de falha parcial entre Auth e Firestore antes de produção.

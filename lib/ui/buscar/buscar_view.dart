@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../app/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/cartao_publicacao.dart';
-import '../core/widgets/navegacao_principal.dart';
 import 'buscar_viewmodel.dart';
 
 class BuscarView extends StatefulWidget {
@@ -35,11 +34,8 @@ class _BuscarViewState extends State<BuscarView> {
   Widget build(BuildContext context) {
     final viewModel = context.watch<BuscarViewModel>();
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      bottomNavigationBar: const NavegacaoPrincipal(aba: AbaPrincipal.buscar),
-      body: SafeArea(
-        child: RefreshIndicator(
+    return SafeArea(
+      child: RefreshIndicator(
           onRefresh: () => context.read<BuscarViewModel>().carregar(),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 15, 24, 24),
@@ -172,7 +168,6 @@ class _BuscarViewState extends State<BuscarView> {
                   ),
                 ),
             ],
-          ),
         ),
       ),
     );

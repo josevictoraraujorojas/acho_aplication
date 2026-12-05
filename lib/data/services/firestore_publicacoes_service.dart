@@ -21,6 +21,15 @@ class FirestorePublicacoesService {
     return resultado.docs.map((documento) => _dados(documento)).toList();
   }
 
+  /// Quantidade real de anúncios de um usuário; não lê documentos privados.
+  Future<int> contarDoUsuario(String usuarioId) async {
+    final resultado = await _colecao
+        .where('usuarioId', isEqualTo: usuarioId)
+        .count()
+        .get();
+    return resultado.count ?? 0;
+  }
+
   Future<Map<String, dynamic>?> buscarPorId(String id) async {
     final documento = await _colecao.doc(id).get();
     if (!documento.exists) return null;

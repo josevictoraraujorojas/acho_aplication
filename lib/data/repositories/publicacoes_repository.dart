@@ -16,6 +16,9 @@ class PublicacoesRepository {
     return publicacoes;
   }
 
+  Future<int> contarDoUsuario(String usuarioId) =>
+      _servico.contarDoUsuario(usuarioId);
+
   Future<Publicacao?> buscarPorId(String id) async =>
       _converter(await _servico.buscarPorId(id));
 

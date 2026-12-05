@@ -7,7 +7,6 @@ import '../core/widgets/campo_acho.dart';
 import '../core/widgets/tela_acesso.dart';
 import 'verificar_email_viewmodel.dart';
 
-/// A conta permanece a mesma quando o usuário corrige o endereço.
 class VerificarEmailView extends StatefulWidget {
   const VerificarEmailView({super.key, this.avisoInicial});
 
@@ -35,9 +34,8 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
   }
 
   void _mostrarMensagem(String mensagem) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(mensagem)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensagem)));
   }
 
   Future<void> _alterarEmail() async {
@@ -79,8 +77,6 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
   Future<void> _conferirEmail() async {
     final viewModel = context.read<VerificarEmailViewModel>();
 
-    // Primeiro tenta a confirmação sem pedir senha. A atualização da
-    // sessão só será necessária se o token do Firebase tiver expirado.
     if (viewModel.requerNovoLogin) {
       _abrirConfirmacaoCorrigida();
       return;
@@ -94,9 +90,7 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
     } else if (viewModel.requerNovoLogin) {
       _abrirConfirmacaoCorrigida();
     } else {
-      _mostrarMensagem(
-        viewModel.erro ?? 'O e-mail ainda não foi confirmado.',
-      );
+      _mostrarMensagem(viewModel.erro ?? 'O e-mail ainda não foi confirmado.');
     }
   }
 
@@ -126,7 +120,7 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
     _mostrarMensagem(
       enviado
           ? 'Link solicitado para ${viewModel.emailPendente ?? viewModel.email}. '
-              'Confira sua caixa de entrada e a pasta de spam.'
+                'Confira sua caixa de entrada e a pasta de spam.'
           : viewModel.erro ?? 'Não foi possível reenviar o link.',
     );
   }
@@ -155,10 +149,10 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
           Text(
             viewModel.emailPendente == null
                 ? 'Enviamos um link de verificação para $emailDestino. '
-                    'Abra o link e depois volte para continuar.'
+                      'Abra o link e depois volte para continuar.'
                 : 'Solicitamos a correção para $emailDestino. '
-                    'Confirme esse endereço pelo link recebido. '
-                    'O perfil será salvo apenas após verificar também o celular.',
+                      'Confirme esse endereço pelo link recebido. '
+                      'O perfil será salvo apenas após verificar também o celular.',
             style: const TextStyle(
               color: AppTheme.textoSecundario,
               height: 1.5,
@@ -222,7 +216,8 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
                     height: 20,
                     width: 20,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.white,
+                      strokeWidth: 2,
+                      color: Colors.white,
                     ),
                   )
                 : const Text('Já confirmei meu e-mail'),

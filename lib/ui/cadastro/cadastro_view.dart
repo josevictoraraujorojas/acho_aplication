@@ -5,10 +5,6 @@ import '../core/theme/app_theme.dart';
 import '../../app/app_router.dart';
 import 'cadastro_viewmodel.dart';
 
-/// Formulário de cadastro do Achô.
-///
-/// Cria apenas a conta no Authentication. O telefone será solicitado
-/// na segunda etapa e o perfil Firestore só será criado após os dois contatos.
 class CadastroView extends StatefulWidget {
   const CadastroView({super.key});
 
@@ -107,9 +103,8 @@ class _CadastroViewState extends State<CadastroView> {
   }
 
   void _mostrarMensagem(String mensagem) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(mensagem)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensagem)));
   }
 
   Future<void> _validarFormulario(CadastroViewModel viewModel) async {
@@ -127,8 +122,6 @@ class _CadastroViewState extends State<CadastroView> {
     );
     if (!mounted) return;
     if (usuario != null) {
-      // Retira o cadastro da pilha: após criar a conta, a próxima
-      // etapa é confirmar o e-mail, não cadastrar novamente.
       Navigator.pushNamedAndRemoveUntil(
         context,
         AppRouter.verificarEmail,
@@ -136,7 +129,9 @@ class _CadastroViewState extends State<CadastroView> {
         arguments: viewModel.aviso,
       );
     } else {
-      _mostrarMensagem(viewModel.erro ?? 'Não foi possível realizar o cadastro.');
+      _mostrarMensagem(
+        viewModel.erro ?? 'Não foi possível realizar o cadastro.',
+      );
     }
   }
 
@@ -147,7 +142,6 @@ class _CadastroViewState extends State<CadastroView> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        // A seta de voltar é adicionada automaticamente pelo Navigator.
         automaticallyImplyLeading: true,
         title: const Text(
           'Criar conta',
@@ -244,9 +238,9 @@ class _CadastroViewState extends State<CadastroView> {
                                 MaterialTapTargetSize.shrinkWrap,
                             visualDensity: VisualDensity.compact,
                             onChanged: (valor) {
-                              context.read<CadastroViewModel>().definirAceiteTermos(
-                                valor ?? false,
-                              );
+                              context
+                                  .read<CadastroViewModel>()
+                                  .definirAceiteTermos(valor ?? false);
                             },
                           ),
                         ),
@@ -266,7 +260,9 @@ class _CadastroViewState extends State<CadastroView> {
                     ),
                     const SizedBox(height: 22),
                     FilledButton(
-                      onPressed: viewModel.carregando ? null : () => _validarFormulario(viewModel),
+                      onPressed: viewModel.carregando
+                          ? null
+                          : () => _validarFormulario(viewModel),
                       child: const Text(
                         'Criar minha conta',
                         style: TextStyle(fontWeight: FontWeight.w600),
@@ -286,9 +282,13 @@ class _CadastroViewState extends State<CadastroView> {
                           ),
                         ),
                         TextButton(
-                          onPressed: viewModel.carregando ? null : () =>
-                            Navigator.pushNamed(context, AppRouter.login),
-                        child: const Text(
+                          onPressed: viewModel.carregando
+                              ? null
+                              : () => Navigator.pushNamed(
+                                  context,
+                                  AppRouter.login,
+                                ),
+                          child: const Text(
                             'Entrar',
                             style: TextStyle(
                               color: AppTheme.verdePrincipal,

@@ -14,8 +14,10 @@ class UsuarioRepository {
 
     final email = dados['email'];
     final telefone = dados['telefone'];
-    if (email is! String || email.isEmpty ||
-        telefone is! String || telefone.isEmpty) {
+    if (email is! String ||
+        email.isEmpty ||
+        telefone is! String ||
+        telefone.isEmpty) {
       // Perfil legado ainda incompleto: não tratá-lo como concluído.
       return null;
     }
@@ -32,8 +34,10 @@ class UsuarioRepository {
   /// Não cria documentos de perfis para contas não verificadas.
   Future<void> concluirCadastro(UsuarioAutenticado usuario) async {
     final telefone = usuario.telefoneVerificado;
-    if (!usuario.emailVerificado || usuario.email.trim().isEmpty ||
-        telefone == null || telefone.trim().isEmpty) {
+    if (!usuario.emailVerificado ||
+        usuario.email.trim().isEmpty ||
+        telefone == null ||
+        telefone.trim().isEmpty) {
       throw StateError(
         'Confirme o e-mail e o telefone antes de concluir o cadastro.',
       );
@@ -56,7 +60,8 @@ class UsuarioRepository {
       return;
     }
 
-    final jaConcluido = dadosAtuais['email'] == usuario.email &&
+    final jaConcluido =
+        dadosAtuais['email'] == usuario.email &&
         dadosAtuais['telefone'] == telefone &&
         dadosAtuais['nome'] == nome &&
         !dadosAtuais.containsKey('emailPendente') &&
@@ -71,3 +76,4 @@ class UsuarioRepository {
       );
     }
   }
+}

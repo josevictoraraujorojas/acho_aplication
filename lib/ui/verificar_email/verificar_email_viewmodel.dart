@@ -3,8 +3,6 @@ import 'package:flutter/foundation.dart';
 import '../../data/repositories/autenticacao_repository.dart';
 import '../core/utils/mensagem_erro.dart';
 
-/// Primeira etapa do cadastro: o Firestore ainda não possui perfil.
-/// Toda confirmação depende do Firebase Authentication.
 class VerificarEmailViewModel extends ChangeNotifier {
   VerificarEmailViewModel(this._autenticacao) {
     _uidDoCadastro = _autenticacao.usuarioAtual?.uid;
@@ -55,10 +53,9 @@ class VerificarEmailViewModel extends ChangeNotifier {
 
   String? validarSenhaParaConfirmacao(String? valor) =>
       valor == null || valor.isEmpty
-          ? 'Digite a senha criada no cadastro.'
-          : null;
+      ? 'Digite a senha criada no cadastro.'
+      : null;
 
-  /// Envia o link ao novo endereço sem escrever no Firestore.
   Future<bool> alterarEmail(String novoEmail) async {
     if (_carregando) return false;
     final validacao = validarNovoEmail(novoEmail);
@@ -88,7 +85,6 @@ class VerificarEmailViewModel extends ChangeNotifier {
     }
   }
 
-  /// Confere a verificação do Auth; não cria o documento de usuário.
   Future<bool> conferir() async {
     if (_carregando) return false;
     _carregando = true;
@@ -97,16 +93,19 @@ class VerificarEmailViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       _verificado = await _autenticacao.conferirEmail();
-      if (_verificado && _emailPendente != null &&
+      if (_verificado &&
+          _emailPendente != null &&
           _autenticacao.usuarioAtual?.email.toLowerCase() !=
               _emailPendente!.toLowerCase()) {
         _verificado = false;
-        _erro = 'O novo endereço ainda não foi confirmado. '
+        _erro =
+            'O novo endereço ainda não foi confirmado. '
             'Abra o link enviado para esse e-mail.';
         return false;
       }
       if (!_verificado) {
-        _erro = 'O e-mail ainda não foi confirmado. '
+        _erro =
+            'O e-mail ainda não foi confirmado. '
             'Abra o link recebido e tente novamente.';
         return false;
       }
@@ -122,15 +121,14 @@ class VerificarEmailViewModel extends ChangeNotifier {
     }
   }
 
-  /// Renovação da sessão na mesma tela apenas quando o Auth exigir.
-  /// Verifica o UID original; não cria outra conta nem grava no Firestore.
   Future<bool> concluirCadastroComEmailCorrigido({
     required String emailCorrigido,
     required String senha,
   }) async {
     if (_carregando) return false;
     final endereco = emailCorrigido.trim();
-    final validacao = validarEmailParaConfirmacao(endereco) ??
+    final validacao =
+        validarEmailParaConfirmacao(endereco) ??
         validarSenhaParaConfirmacao(senha);
     if (validacao != null) {
       _erro = validacao;

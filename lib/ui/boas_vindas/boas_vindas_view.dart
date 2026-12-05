@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../app/app_router.dart';
 import '../core/theme/app_theme.dart';
 
-/// Primeira tela do Achô. Não implementa cadastro ou login.
 class BoasVindasView extends StatelessWidget {
   const BoasVindasView({super.key});
 

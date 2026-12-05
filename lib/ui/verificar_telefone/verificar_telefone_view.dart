@@ -98,6 +98,17 @@ class _VerificarTelefoneViewState extends State<VerificarTelefoneView> {
           const SizedBox(height: 12),
           const Text('Enviaremos um código de seis dígitos para verificar o número.',
             style: TextStyle(color: AppTheme.textoSecundario, height: 1.5)),
+          if (vm.erro != null) ...[
+            const SizedBox(height: 16),
+            Text(
+              vm.erro!,
+              style: const TextStyle(
+                color: AppTheme.textoSecundario,
+                fontSize: 12,
+                height: 1.5,
+              ),
+            ),
+          ],
           const SizedBox(height: 28),
           CampoAcho(
             rotulo: 'Telefone', dica: '(DDD) 99999-9999',

@@ -21,11 +21,33 @@ class VerificarTelefoneViewModel extends ChangeNotifier {
   String? get erro => _erro;
   String? get telefone => _telefone;
 
+  /// Retoma a gravação do e-mail corrigido quando o usuário chega à
+  /// etapa de telefone. O endereço já foi verificado no Authentication;
+  /// portanto, não é necessário cadastrar ou confirmar o e-mail novamente.
   Future<String?> obterTelefonePendente() async {
     final usuario = _autenticacao.usuarioAtual;
     if (usuario == null) return null;
-    final perfil = await _usuarios.buscar(usuario.uid);
-    return perfil?.telefonePendente;
+    _erro = null;
+
+    if (usuario.emailVerificado) {
+      try {
+        await _usuarios.atualizarEmailVerificado(usuario);
+      } catch (falha) {
+        _erro = 'Não foi possível sincronizar o perfil: '
+            '${mensagemErro(falha)}';
+        notifyListeners();
+      }
+    }
+
+    try {
+      final perfil = await _usuarios.buscar(usuario.uid);
+      return perfil?.telefonePendente;
+    } catch (falha) {
+      _erro = 'Não foi possível consultar o perfil: '
+          '${mensagemErro(falha)}';
+      notifyListeners();
+      return null;
+    }
   }
 
   Future<void> enviarCodigo(String telefone) async {

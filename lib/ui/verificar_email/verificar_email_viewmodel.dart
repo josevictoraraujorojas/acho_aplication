@@ -177,9 +177,12 @@ class VerificarEmailViewModel extends ChangeNotifier {
     if (usuario == null) return;
     try {
       await _usuarios.atualizarEmailVerificado(usuario);
-    } catch (_) {
-      _aviso = 'E-mail confirmado, mas não foi possível '
-          'sincronizar o perfil com o Firestore agora.';
+    } catch (falha) {
+      // A confirmação do Authentication permanece válida.
+      // Exibimos a causa compreensível sem expor dados privados.
+      _aviso = 'E-mail confirmado, mas não foi possível sincronizar '
+          'o perfil no Firestore: ${mensagemErro(falha)} '
+          'A sincronização será tentada novamente na próxima etapa.';
     }
   }
 

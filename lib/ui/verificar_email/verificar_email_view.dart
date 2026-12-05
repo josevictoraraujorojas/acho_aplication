@@ -20,11 +20,17 @@ class VerificarEmailView extends StatefulWidget {
 class _VerificarEmailViewState extends State<VerificarEmailView> {
   final _formularioEmail = GlobalKey<FormState>();
   final _novoEmail = TextEditingController();
+  final _formularioConfirmacao = GlobalKey<FormState>();
+  final _emailConfirmacao = TextEditingController();
+  final _senhaConfirmacao = TextEditingController();
   bool _editandoEmail = false;
+  bool _confirmandoEmailCorrigido = false;
 
   @override
   void dispose() {
     _novoEmail.dispose();
+    _emailConfirmacao.dispose();
+    _senhaConfirmacao.dispose();
     super.dispose();
   }
 
@@ -41,6 +47,7 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
     if (!mounted) return;
 
     if (enviado) {
+      _emailConfirmacao.text = viewModel.emailPendente ?? '';
       setState(() => _editandoEmail = false);
       _novoEmail.clear();
       _mostrarMensagem(
@@ -52,23 +59,63 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
     }
   }
 
+  void _abrirConfirmacaoCorrigida() {
+    final viewModel = context.read<VerificarEmailViewModel>();
+    _emailConfirmacao.text = viewModel.emailPendente ?? '';
+    setState(() => _confirmandoEmailCorrigido = true);
+  }
+
+  void _avancarCadastro(VerificarEmailViewModel viewModel) {
+    if (viewModel.aviso != null) _mostrarMensagem(viewModel.aviso!);
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      viewModel.telefoneVerificado
+          ? AppRouter.principal
+          : AppRouter.verificarTelefone,
+      (_) => false,
+    );
+  }
+
   Future<void> _conferirEmail() async {
     final viewModel = context.read<VerificarEmailViewModel>();
+
+    // Quem corrigiu o endereço permanece na confirmação do CADASTRO.
+    // Não precisa passar pela tela de login.
+    if (viewModel.emailPendente != null ||
+        viewModel.requerNovoLogin) {
+      _abrirConfirmacaoCorrigida();
+      return;
+    }
+
     final confirmado = await viewModel.conferir();
     if (!mounted) return;
 
     if (confirmado) {
-      if (viewModel.aviso != null) {
-        _mostrarMensagem(viewModel.aviso!);
-      }
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        AppRouter.verificarTelefone,
-        (_) => false,
-      );
+      _avancarCadastro(viewModel);
+    } else if (viewModel.requerNovoLogin) {
+      _abrirConfirmacaoCorrigida();
     } else {
       _mostrarMensagem(
         viewModel.erro ?? 'O e-mail ainda não foi confirmado.',
+      );
+    }
+  }
+
+  Future<void> _concluirEmailCorrigido() async {
+    if (!_formularioConfirmacao.currentState!.validate()) return;
+    final viewModel = context.read<VerificarEmailViewModel>();
+    final confirmado = await viewModel.concluirCadastroComEmailCorrigido(
+      emailCorrigido: _emailConfirmacao.text,
+      senha: _senhaConfirmacao.text,
+    );
+    _senhaConfirmacao.clear();
+    if (!mounted) return;
+
+    if (confirmado) {
+      _avancarCadastro(viewModel);
+    } else {
+      _mostrarMensagem(
+        viewModel.erro ?? 'Não foi possível concluir a confirmação.',
       );
     }
   }
@@ -83,26 +130,6 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
               'Confira sua caixa de entrada e a pasta de spam.'
           : viewModel.erro ?? 'Não foi possível reenviar o link.',
     );
-  }
-
-  Future<void> _entrarComEmailAtualizado() async {
-    final viewModel = context.read<VerificarEmailViewModel>();
-    final emailParaLogin = viewModel.emailPendente ?? viewModel.email;
-    try {
-      await viewModel.prepararNovoLogin();
-      if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        AppRouter.login,
-        (rota) => false,
-        arguments: emailParaLogin,
-      );
-    } catch (_) {
-      if (mounted) {
-        _mostrarMensagem('Não foi possível reiniciar a sessão. '
-            'Tente sair da conta e entrar novamente.');
-      }
-    }
   }
 
   Future<void> _sair() async {
@@ -221,23 +248,66 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
                 child: const Text('Reenviar link de verificação'),
               ),
             ),
-          if (viewModel.emailPendente != null || viewModel.requerNovoLogin) ...[
-            const SizedBox(height: 16),
+          if (_confirmandoEmailCorrigido || viewModel.requerNovoLogin) ...[
+            const SizedBox(height: 18),
             const Text(
-              'Depois de confirmar o link, pode ser necessário entrar '
-              'novamente. Use o novo e-mail e a mesma senha do cadastro.',
+              'Concluir a confirmação do cadastro',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                color: AppTheme.textoPrincipal,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Depois de abrir o link, confirme o e-mail corrigido '
+              'e digite a senha que você criou no cadastro. '
+              'Isso atualiza a sessão da mesma conta, sem criar outra.',
               style: TextStyle(
                 color: AppTheme.textoSecundario,
                 fontSize: 12,
                 height: 1.5,
               ),
             ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: viewModel.carregando ? null : _entrarComEmailAtualizado,
-              child: Text(viewModel.emailPendente == null
-                  ? 'Entrar novamente'
-                  : 'Entrar com o novo e-mail'),
+            const SizedBox(height: 16),
+            Form(
+              key: _formularioConfirmacao,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CampoAcho(
+                    rotulo: 'E-mail corrigido',
+                    dica: 'emailcorreto@exemplo.com',
+                    controller: _emailConfirmacao,
+                    tipoTeclado: TextInputType.emailAddress,
+                    validator: viewModel.validarEmailParaConfirmacao,
+                  ),
+                  const SizedBox(height: 15),
+                  CampoAcho(
+                    rotulo: 'Senha do cadastro',
+                    dica: 'Digite a senha que você criou',
+                    controller: _senhaConfirmacao,
+                    ocultar: true,
+                    validator: viewModel.validarSenhaParaConfirmacao,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: viewModel.carregando ? null : _concluirEmailCorrigido,
+              child: const Text('Concluir cadastro'),
+            ),
+          ] else if (viewModel.emailPendente != null) ...[
+            const SizedBox(height: 14),
+            const Text(
+              'Após abrir o link no e-mail corrigido, toque em '
+              '"Já confirmei meu e-mail" para continuar o cadastro.',
+              style: TextStyle(
+                color: AppTheme.textoSecundario,
+                fontSize: 12,
+                height: 1.5,
+              ),
             ),
           ],
           const SizedBox(height: 12),

@@ -137,27 +137,27 @@ Na tela **Verificar e-mail**, o usuário pode tocar em **E-mail incorreto? Alter
 A alteração não cria outra conta e mantém o UID. Se o link da troca ainda estiver pendente, **Reenviar link de verificação** volta a solicitar o link para o novo endereço durante a sessão atual. Se o aplicativo for reiniciado antes da confirmação, informe novamente o novo e-mail para solicitar o link: a alteração pendente não fica gravada no Firestore. Caso o SDK exija autenticação recente, saia e entre novamente com a conta existente.
 
 
-### Retomada após correção de e-mail
+### Concluir cadastro após corrigir e-mail
 
-Ao solicitar `verifyBeforeUpdateEmail()` a conta mantém seu UID. Depois de
-confirmar o link no novo endereço, o Firebase pode **invalidar a sessão anterior**
-(código `user-token-expired`). Nesse caso, `VerificarEmailViewModel`
-identifica a necessidade de novo login e apresenta uma ação para voltar ao
-login com o **e-mail atualizado** pré-preenchido. A senha **não é transportada**
-nem armazenada; o usuário digita a senha que já utilizava.
+O usuário pode corrigir um e-mail digitado incorretamente **na própria tela
+de verificação do cadastro**, sem voltar para o login.
 
-A opção também permanece acessível durante a confirmação pendente, para
-quando o usuário já concluiu o link mas o aplicativo ainda apresenta o
-estado antigo. **Nenhuma etapa é liberada por apenas tocar no botão**:
-o novo login consulta o Authentication e verifica `emailVerificado` antes
-de liberar a verificação de telefone e o acesso ao aplicativo.
+1. `verifyBeforeUpdateEmail()` envia um link para o novo endereço.
+2. Depois de abrir o link, o usuário toca em **Já confirmei meu e-mail**.
+3. A tela de cadastro apresenta os campos **e-mail corrigido** e
+   **senha do cadastro**. A senha é solicitada novamente apenas para
+   atualizar a sessão, pois o Firebase pode invalidar a sessão anterior.
+4. O `VerificarEmailViewModel` autentica temporariamente via
+   `AutenticacaoRepository.entrar()` e compara o UID com o da conta
+   iniciada no cadastro, sem criar outro usuário.
+5. Só avança à etapa de telefone quando `emailVerificado` for verdadeiro.
+   O `UsuarioRepository` tenta sincronizar o e-mail no Firestore sem
+   bloquear o fluxo em caso de indisponibilidade do banco.
 
-Após login válido, `LoginViewModel` chama
-`UsuarioRepository.atualizarEmailVerificado()` e sincroniza o campo de
-e-mail na coleção `usuarios/{uid}` caso o Firestore permita.
-Publique/revise as regras de alteração de e-mail do `firestore.rules`.
-Se o e-mail ainda não estiver confirmado, a conta continua bloqueada
-na etapa de verificação.
+A senha não é armazenada pelo ViewModel nem persistida. Se a conta não
+estiver verificada, o formulário continua na mesma tela de cadastro.
+Se o usuário reabrir o app após confirmar o link, poderá informar o
+endereço corrigido e a senha na etapa de confirmação, sem criar nova conta.
 
 ## Modelo do Firestore
 

@@ -5,48 +5,65 @@ import '../../data/repositories/usuario_repository.dart';
 import '../../domain/models/usuario_autenticado.dart';
 import '../core/utils/mensagem_erro.dart';
 
-/// Estado e ações da etapa de confirmação do e-mail.
-/// Nenhum acesso ao SDK Firebase é realizado pela View.
+/// Confirmação de e-mail como parte do cadastro, sem redirecionar ao login.
 class VerificarEmailViewModel extends ChangeNotifier {
-  VerificarEmailViewModel(this._autenticacao, this._usuarios);
+  VerificarEmailViewModel(this._autenticacao, this._usuarios) {
+    _uidDoCadastro = _autenticacao.usuarioAtual?.uid;
+  }
 
   final AutenticacaoRepository _autenticacao;
   final UsuarioRepository _usuarios;
 
-  bool _carregando = false;
-  bool _verificado = false;
+  String? _uidDoCadastro;
+  String? _emailPendente;
   String? _erro;
   String? _aviso;
-  String? _emailPendente;
+  bool _carregando = false;
+  bool _verificado = false;
   bool _requerNovoLogin = false;
 
-  bool get requerNovoLogin => _requerNovoLogin;
   bool get carregando => _carregando;
   bool get verificado => _verificado;
+  bool get requerNovoLogin => _requerNovoLogin;
   String? get erro => _erro;
   String? get aviso => _aviso;
   String? get emailPendente => _emailPendente;
   String get email => _autenticacao.usuarioAtual?.email ?? '';
+  bool get telefoneVerificado =>
+      _autenticacao.usuarioAtual?.telefoneVerificado != null;
 
   String? validarNovoEmail(String? valor) {
-    final novoEmail = (valor ?? '').trim();
-    if (novoEmail.isEmpty) return 'Informe o novo e-mail.';
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(novoEmail)) {
+    final endereco = (valor ?? '').trim();
+    if (endereco.isEmpty) return 'Informe o novo e-mail.';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(endereco)) {
       return 'Informe um e-mail válido.';
     }
-    if (novoEmail.toLowerCase() == email.trim().toLowerCase()) {
+    if (endereco.toLowerCase() == email.trim().toLowerCase()) {
       return 'Informe um e-mail diferente do atual.';
     }
     return null;
   }
 
-  /// Solicita a troca sem alterar o endereço atual até que o usuário
-  /// confirme o link recebido no NOVO endereço.
+  String? validarEmailParaConfirmacao(String? valor) {
+    final endereco = (valor ?? '').trim();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(endereco)) {
+      return 'Informe um e-mail válido.';
+    }
+    if (_emailPendente != null &&
+        endereco.toLowerCase() != _emailPendente!.toLowerCase()) {
+      return 'Informe o endereço para o qual foi enviado o link.';
+    }
+    return null;
+  }
+
+  String? validarSenhaParaConfirmacao(String? valor) =>
+      valor == null || valor.isEmpty ? 'Digite a senha do cadastro.' : null;
+
   Future<bool> alterarEmail(String novoEmail) async {
     if (_carregando) return false;
-    final validacao = validarNovoEmail(novoEmail);
-    if (validacao != null) {
-      _erro = validacao;
+    final erroValidacao = validarNovoEmail(novoEmail);
+    if (erroValidacao != null) {
+      _erro = erroValidacao;
       notifyListeners();
       return false;
     }
@@ -72,6 +89,7 @@ class VerificarEmailViewModel extends ChangeNotifier {
     }
   }
 
+  /// Verificação padrão, quando não houve alteração de e-mail.
   Future<bool> conferir() async {
     if (_carregando) return false;
     _carregando = true;
@@ -83,25 +101,13 @@ class VerificarEmailViewModel extends ChangeNotifier {
       _verificado = await _autenticacao.conferirEmail();
       if (!_verificado) {
         _erro = _emailPendente != null
-            ? 'Se você já confirmou o link do novo e-mail, entre novamente '
-                'com esse endereço e sua senha para atualizar a sessão.'
-            : 'O e-mail ainda não foi confirmado. Abra o link recebido '
-                'e tente novamente.';
+            ? 'Confirme o link recebido no novo e-mail e atualize sua sessão '
+                'nesta própria tela.'
+            : 'O e-mail ainda não foi confirmado. Abra o link recebido.';
         return false;
       }
 
-      // Após o link, a mudança do e-mail já ocorreu no Authentication.
-      // A atualização do Firestore é secundária: falhas não revogam a
-      // confirmação que já aconteceu no Firebase Authentication.
-      final UsuarioAutenticado? usuario = _autenticacao.usuarioAtual;
-      if (usuario != null) {
-        try {
-          await _usuarios.atualizarEmailVerificado(usuario);
-        } catch (_) {
-          _aviso = 'E-mail confirmado, mas não foi possível sincronizar '
-              'o perfil agora. Tente novamente mais tarde.';
-        }
-      }
+      await _sincronizarPerfil();
       _emailPendente = null;
       return true;
     } catch (falha) {
@@ -114,15 +120,77 @@ class VerificarEmailViewModel extends ChangeNotifier {
     }
   }
 
-  /// Se há um novo endereço aguardando confirmação, reenvia para ele.
-  /// Caso contrário, reenvia a verificação para o endereço cadastrado.
-  Future<bool> reenviar() async {
+  /// Uma troca confirmada pode invalidar a sessão antiga. Faz uma nova
+  /// autenticação na MESMA tela de cadastro e valida o UID original.
+  /// Não cria nova conta, nem guarda a senha após a operação.
+  Future<bool> concluirCadastroComEmailCorrigido({
+    required String emailCorrigido,
+    required String senha,
+  }) async {
     if (_carregando) return false;
-    if (_requerNovoLogin) {
-      _erro = 'Entre novamente para continuar com o e-mail atualizado.';
+    final erroEndereco = validarEmailParaConfirmacao(emailCorrigido);
+    final erroSenha = validarSenhaParaConfirmacao(senha);
+    if (erroEndereco != null || erroSenha != null) {
+      _erro = erroEndereco ?? erroSenha;
       notifyListeners();
       return false;
     }
+
+    _carregando = true;
+    _erro = null;
+    _aviso = null;
+    notifyListeners();
+
+    try {
+      final usuario = await _autenticacao.entrar(emailCorrigido.trim(), senha);
+      if (_uidDoCadastro != null && usuario.uid != _uidDoCadastro) {
+        await _autenticacao.sair();
+        _erro = 'Esse endereço pertence a outra conta. '
+            'Utilize o e-mail corrigido do seu cadastro.';
+        return false;
+      }
+
+      _uidDoCadastro ??= usuario.uid;
+      _verificado = await _autenticacao.conferirEmail();
+      if (!_verificado) {
+        _erro = 'O novo e-mail ainda não foi confirmado. '
+            'Abra o link e tente novamente.';
+        return false;
+      }
+
+      await _sincronizarPerfil();
+      _emailPendente = null;
+      _requerNovoLogin = false;
+      return true;
+    } catch (falha) {
+      _requerNovoLogin = sessaoPrecisaSerRenovada(falha);
+      _erro = mensagemErro(falha);
+      return false;
+    } finally {
+      _carregando = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _sincronizarPerfil() async {
+    final UsuarioAutenticado? usuario = _autenticacao.usuarioAtual;
+    if (usuario == null) return;
+    try {
+      await _usuarios.atualizarEmailVerificado(usuario);
+    } catch (_) {
+      _aviso = 'E-mail confirmado, mas não foi possível '
+          'sincronizar o perfil com o Firestore agora.';
+    }
+  }
+
+  Future<bool> reenviar() async {
+    if (_carregando) return false;
+    if (_requerNovoLogin) {
+      _erro = 'Atualize sua sessão com a senha do cadastro antes de reenviar.';
+      notifyListeners();
+      return false;
+    }
+
     _carregando = true;
     _erro = null;
     _aviso = null;
@@ -144,10 +212,6 @@ class VerificarEmailViewModel extends ChangeNotifier {
       notifyListeners();
     }
   }
-
-  /// Encerra a sessão antiga. A View navega para o login e informa
-  /// o endereço digitado, sem guardar nem transportar a senha.
-  Future<void> prepararNovoLogin() => _autenticacao.sair();
 
   Future<void> sair() => _autenticacao.sair();
 }

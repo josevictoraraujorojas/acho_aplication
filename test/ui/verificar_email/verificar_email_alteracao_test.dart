@@ -1,5 +1,5 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import 'package:acho_aplication/data/repositories/autenticacao_repository.dart';
 import 'package:acho_aplication/data/repositories/usuario_repository.dart';
@@ -11,10 +11,11 @@ class _AutenticacaoTeste extends Fake implements AutenticacaoRepository {
   String emailAtual = 'errado@exemplo.com';
   bool emailConfirmado = false;
   bool sessaoExpirada = false;
+  String uid = 'usuario-teste';
 
   @override
   UsuarioAutenticado? get usuarioAtual => UsuarioAutenticado(
-        uid: 'usuario-teste',
+        uid: uid,
         email: emailAtual,
         emailVerificado: emailConfirmado,
       );
@@ -39,6 +40,17 @@ class _AutenticacaoTeste extends Fake implements AutenticacaoRepository {
   }
 
   @override
+  Future<UsuarioAutenticado> entrar(String email, String senha) async {
+    operacoes.add('autenticar:$email');
+    if (senha != 'senhaSegura123') {
+      throw FirebaseAuthException(code: 'wrong-password');
+    }
+    sessaoExpirada = false;
+    emailAtual = email;
+    return usuarioAtual!;
+  }
+
+  @override
   Future<void> sair() async {
     operacoes.add('sair');
   }
@@ -58,98 +70,92 @@ class _UsuariosTeste extends Fake implements UsuarioRepository {
 void main() {
   test('Não permite e-mail vazio, inválido nem endereço atual', () async {
     final autenticacao = _AutenticacaoTeste();
-    final vm = VerificarEmailViewModel(autenticacao, _UsuariosTeste());
+    final viewModel = VerificarEmailViewModel(autenticacao, _UsuariosTeste());
 
-    expect(vm.validarNovoEmail(''), isNotNull);
-    expect(vm.validarNovoEmail('invalido'), isNotNull);
-    expect(vm.validarNovoEmail('ERRADO@exemplo.com'), isNotNull);
-
-    expect(await vm.alterarEmail('certo@exemplo.com'), isTrue);
-    expect(vm.emailPendente, 'certo@exemplo.com');
+    expect(viewModel.validarNovoEmail(''), isNotNull);
+    expect(viewModel.validarNovoEmail('invalido'), isNotNull);
+    expect(viewModel.validarNovoEmail('ERRADO@exemplo.com'), isNotNull);
+    expect(await viewModel.alterarEmail('certo@exemplo.com'), isTrue);
+    expect(viewModel.emailPendente, 'certo@exemplo.com');
     expect(autenticacao.emailAtual, 'errado@exemplo.com');
-    expect(autenticacao.operacoes, ['solicitar:certo@exemplo.com']);
-    vm.dispose();
+    viewModel.dispose();
   });
 
-  test('Reenvia link ao novo endereço, não ao digitado incorretamente',
-      () async {
+  test('Reenvia o link ao novo endereço pendente', () async {
     final autenticacao = _AutenticacaoTeste();
-    final vm = VerificarEmailViewModel(autenticacao, _UsuariosTeste());
+    final viewModel = VerificarEmailViewModel(autenticacao, _UsuariosTeste());
 
-    await vm.alterarEmail('certo@exemplo.com');
-    expect(await vm.reenviar(), isTrue);
-
+    await viewModel.alterarEmail('certo@exemplo.com');
+    expect(await viewModel.reenviar(), isTrue);
     expect(autenticacao.operacoes, [
       'solicitar:certo@exemplo.com',
       'solicitar:certo@exemplo.com',
     ]);
-    vm.dispose();
+    viewModel.dispose();
   });
 
-  test('Sincroniza o Firestore só depois da confirmação do novo e-mail',
-      () async {
+  test('Não libera cadastro se novo e-mail ainda não estiver confirmado', () async {
     final autenticacao = _AutenticacaoTeste();
     final usuarios = _UsuariosTeste();
-    final vm = VerificarEmailViewModel(autenticacao, usuarios);
+    final viewModel = VerificarEmailViewModel(autenticacao, usuarios);
 
-    await vm.alterarEmail('certo@exemplo.com');
-    expect(await vm.conferir(), isFalse);
+    await viewModel.alterarEmail('certo@exemplo.com');
+    expect(await viewModel.concluirCadastroComEmailCorrigido(
+      emailCorrigido: 'certo@exemplo.com',
+      senha: 'senhaSegura123',
+    ), isFalse);
+    expect(viewModel.verificado, isFalse);
     expect(usuarios.emailsSincronizados, isEmpty);
-
-    autenticacao.emailAtual = 'certo@exemplo.com';
-    autenticacao.emailConfirmado = true;
-
-    expect(await vm.conferir(), isTrue);
-    expect(vm.emailPendente, isNull);
-    expect(usuarios.emailsSincronizados, ['certo@exemplo.com']);
-    vm.dispose();
+    viewModel.dispose();
   });
 
-  test('Falha no Firestore não desfaz e-mail confirmado no Authentication',
-      () async {
+  test('Conclui cadastro com a mesma conta e sincroniza o perfil', () async {
+    final autenticacao = _AutenticacaoTeste()..emailConfirmado = true;
+    final usuarios = _UsuariosTeste();
+    final viewModel = VerificarEmailViewModel(autenticacao, usuarios);
+
+    await viewModel.alterarEmail('certo@exemplo.com');
+    autenticacao.sessaoExpirada = true;
+    expect(await viewModel.conferir(), isFalse);
+    expect(viewModel.requerNovoLogin, isTrue);
+
+    expect(await viewModel.concluirCadastroComEmailCorrigido(
+      emailCorrigido: 'certo@exemplo.com',
+      senha: 'senhaSegura123',
+    ), isTrue);
+    expect(viewModel.verificado, isTrue);
+    expect(viewModel.emailPendente, isNull);
+    expect(usuarios.emailsSincronizados, ['certo@exemplo.com']);
+    expect(autenticacao.operacoes, contains('autenticar:certo@exemplo.com'));
+    viewModel.dispose();
+  });
+
+  test('Não permite confirmar outra conta com UID diferente', () async {
+    final autenticacao = _AutenticacaoTeste();
+    final viewModel = VerificarEmailViewModel(autenticacao, _UsuariosTeste());
+
+    await viewModel.alterarEmail('certo@exemplo.com');
+    autenticacao.uid = 'outro-usuario';
+
+    expect(await viewModel.concluirCadastroComEmailCorrigido(
+      emailCorrigido: 'certo@exemplo.com',
+      senha: 'senhaSegura123',
+    ), isFalse);
+    expect(autenticacao.operacoes, contains('sair'));
+    expect(viewModel.erro, contains('outra conta'));
+    viewModel.dispose();
+  });
+
+  test('Falha no Firestore não cancela e-mail confirmado', () async {
     final autenticacao = _AutenticacaoTeste()
       ..emailAtual = 'certo@exemplo.com'
       ..emailConfirmado = true;
     final usuarios = _UsuariosTeste()..falhaNaSincronizacao = true;
-    final vm = VerificarEmailViewModel(autenticacao, usuarios);
+    final viewModel = VerificarEmailViewModel(autenticacao, usuarios);
 
-    expect(await vm.conferir(), isTrue);
-    expect(vm.aviso, contains('sincronizar'));
-    expect(vm.erro, isNull);
-    vm.dispose();
+    expect(await viewModel.conferir(), isTrue);
+    expect(viewModel.aviso, contains('sincronizar'));
+    expect(viewModel.erro, isNull);
+    viewModel.dispose();
   });
-  test('Sessão antiga expirada solicita novo login com mesmo usuário', () async {
-    final autenticacao = _AutenticacaoTeste();
-    final vm = VerificarEmailViewModel(autenticacao, _UsuariosTeste());
-
-    expect(await vm.alterarEmail('certo@exemplo.com'), isTrue);
-    autenticacao.sessaoExpirada = true;
-
-    expect(await vm.conferir(), isFalse);
-    expect(vm.requerNovoLogin, isTrue);
-    expect(vm.erro, contains('sessão'));
-    expect(await vm.reenviar(), isFalse);
-    expect(autenticacao.operacoes, [
-      'solicitar:certo@exemplo.com',
-      'conferir',
-    ]);
-
-    await vm.prepararNovoLogin();
-    expect(autenticacao.operacoes.last, 'sair');
-    vm.dispose();
-  });
-
-  test('E-mail não verificado mantém acesso bloqueado', () async {
-    final autenticacao = _AutenticacaoTeste();
-    final vm = VerificarEmailViewModel(autenticacao, _UsuariosTeste());
-    expect(await vm.alterarEmail('certo@exemplo.com'), isTrue);
-
-    expect(await vm.conferir(), isFalse);
-    expect(vm.verificado, isFalse);
-    expect(vm.requerNovoLogin, isFalse);
-    expect(vm.erro, contains('entre novamente'));
-    vm.dispose();
-  });
-
 }
-

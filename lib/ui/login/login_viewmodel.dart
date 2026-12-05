@@ -31,15 +31,10 @@ class LoginViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       final usuario = await operacao();
-      if (usuario.emailVerificado &&
-          usuario.telefoneVerificado != null) {
+      if (usuario.emailVerificado && usuario.telefoneVerificado != null) {
         try {
-          // Recupera uma criação que falhou após ambas as verificações.
           await _usuarios.concluirCadastro(usuario);
-        } catch (_) {
-          // Um erro de Firestore não invalida uma autenticação válida.
-          // O perfil pode ser concluído ao abrir a área autenticada.
-        }
+        } catch (_) {}
       }
       return usuario;
     } catch (e) {

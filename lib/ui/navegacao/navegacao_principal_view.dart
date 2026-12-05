@@ -9,8 +9,6 @@ import '../principal/principal_view.dart';
 import '../publicar/publicar_view.dart';
 import 'navegacao_principal_viewmodel.dart';
 
-/// Único Scaffold e BottomNavigationBar da área principal do Achô.
-/// IndexedStack mantém as abas visitadas; outras só são criadas quando acessadas.
 class NavegacaoPrincipalView extends StatelessWidget {
   const NavegacaoPrincipalView({super.key});
 

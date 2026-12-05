@@ -4,7 +4,6 @@ import '../../data/repositories/publicacoes_repository.dart';
 import '../../domain/models/publicacao.dart';
 import '../core/utils/mensagem_erro.dart';
 
-/// Estado da aba Início: publicação real vinda do Firestore.
 class PrincipalViewModel extends ChangeNotifier {
   PrincipalViewModel(this._publicacoes);
 

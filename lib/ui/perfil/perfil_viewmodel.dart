@@ -7,14 +7,8 @@ import '../../domain/models/usuario_autenticado.dart';
 import '../../domain/models/usuario_perfil.dart';
 import '../core/utils/mensagem_erro.dart';
 
-/// Coordena a leitura do perfil privado e o encerramento da sessão.
-/// A View não importa nem acessa Firebase Auth ou Firestore diretamente.
 class PerfilViewModel extends ChangeNotifier {
-  PerfilViewModel(
-    this._autenticacao,
-    this._usuarios,
-    this._publicacoes,
-  );
+  PerfilViewModel(this._autenticacao, this._usuarios, this._publicacoes);
 
   final AutenticacaoRepository _autenticacao;
   final UsuarioRepository _usuarios;
@@ -66,7 +60,6 @@ class PerfilViewModel extends ChangeNotifier {
         usuarioAtual.uid,
       );
     } catch (_) {
-      // Não inventar uma contagem quando não for possível consultá-la.
       _quantidadePublicacoes = null;
     } finally {
       _carregando = false;

@@ -7,8 +7,6 @@ import '../core/widgets/campo_acho.dart';
 import '../core/widgets/tela_acesso.dart';
 import 'nova_senha_viewmodel.dart';
 
-/// Rota para o código de recuperação do Firebase (oobCode).
-/// A integração com deep links é uma etapa independente.
 class NovaSenhaView extends StatefulWidget {
   const NovaSenhaView({super.key, required this.codigo});
   final String codigo;
@@ -41,43 +39,65 @@ class _NovaSenhaViewState extends State<NovaSenhaView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Redefinir senha', style: TextStyle(
-              fontSize: 23, fontWeight: FontWeight.bold,
-              color: AppTheme.textoPrincipal,
-            )),
+            const Text(
+              'Redefinir senha',
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textoPrincipal,
+              ),
+            ),
             const SizedBox(height: 28),
             CampoAcho(
-              rotulo: 'Nova senha', dica: 'Digite sua nova senha',
-              controller: _senha, ocultar: true,
+              rotulo: 'Nova senha',
+              dica: 'Digite sua nova senha',
+              controller: _senha,
+              ocultar: true,
               validator: vm.validarSenha,
             ),
             const SizedBox(height: 18),
             CampoAcho(
-              rotulo: 'Confirmar nova senha', dica: 'Digite a senha novamente',
-              controller: _confirmacao, ocultar: true,
-              validator: (v) => v != _senha.text ? 'As senhas não coincidem.' : null,
+              rotulo: 'Confirmar nova senha',
+              dica: 'Digite a senha novamente',
+              controller: _confirmacao,
+              ocultar: true,
+              validator: (v) =>
+                  v != _senha.text ? 'As senhas não coincidem.' : null,
             ),
             const SizedBox(height: 10),
-            const Text('Use pelo menos 8 caracteres.',
-              style: TextStyle(color: AppTheme.textoSecundario, fontSize: 12)),
+            const Text(
+              'Use pelo menos 8 caracteres.',
+              style: TextStyle(color: AppTheme.textoSecundario, fontSize: 12),
+            ),
             const SizedBox(height: 30),
             FilledButton(
-              onPressed: vm.carregando ? null : () async {
-                if (!_formKey.currentState!.validate()) return;
-                await context.read<NovaSenhaViewModel>()
-                    .redefinir(widget.codigo, _senha.text);
-                if (!context.mounted) return;
-                final estado = context.read<NovaSenhaViewModel>();
-                if (estado.sucesso) {
-                  Navigator.pushNamedAndRemoveUntil(
-                    context, AppRouter.login, (_) => false,
-                  );
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(estado.erro ?? 'Não foi possível redefinir a senha.'),
-                  ));
-                }
-              },
+              onPressed: vm.carregando
+                  ? null
+                  : () async {
+                      if (!_formKey.currentState!.validate()) return;
+                      await context.read<NovaSenhaViewModel>().redefinir(
+                        widget.codigo,
+                        _senha.text,
+                      );
+                      if (!context.mounted) return;
+                      final estado = context.read<NovaSenhaViewModel>();
+                      if (estado.sucesso) {
+                        Navigator.pushNamedAndRemoveUntil(
+                          context,
+                          AppRouter.login,
+                          (_) => false,
+                        );
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              estado.erro ??
+                                  'Não foi possível redefinir a senha.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
               child: const Text('Salvar nova senha'),
             ),
           ],

@@ -8,7 +8,6 @@ import '../core/widgets/campo_acho.dart';
 import '../core/widgets/tela_acesso.dart';
 import 'verificar_telefone_viewmodel.dart';
 
-/// Solicita o celular somente após a confirmação do e-mail.
 class VerificarTelefoneView extends StatefulWidget {
   const VerificarTelefoneView({super.key});
 
@@ -55,13 +54,16 @@ class _VerificarTelefoneViewState extends State<VerificarTelefoneView> {
   }
 
   void _mensagem(String texto) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(texto)));
 
   void _avancar() {
     if (_navegando) return;
     _navegando = true;
     Navigator.pushNamedAndRemoveUntil(
-      context, AppRouter.contaConfirmada, (_) => false,
+      context,
+      AppRouter.contaConfirmada,
+      (_) => false,
     );
   }
 
@@ -126,10 +128,10 @@ class _VerificarTelefoneViewState extends State<VerificarTelefoneView> {
           Text(
             viewModel.telefoneVinculado
                 ? 'Seu número já foi confirmado. '
-                    'Vamos concluir seu perfil no Achô.'
+                      'Vamos concluir seu perfil no Achô.'
                 : 'Seu e-mail foi confirmado! Informe agora seu número '
-                    'de celular com DDD. Enviaremos um código por SMS '
-                    'para concluir seu cadastro.',
+                      'de celular com DDD. Enviaremos um código por SMS '
+                      'para concluir seu cadastro.',
             style: const TextStyle(
               color: AppTheme.textoSecundario,
               height: 1.5,
@@ -137,9 +139,14 @@ class _VerificarTelefoneViewState extends State<VerificarTelefoneView> {
           ),
           if (viewModel.erro != null) ...[
             const SizedBox(height: 16),
-            Text(viewModel.erro!, style: const TextStyle(
-              color: AppTheme.textoSecundario, fontSize: 12, height: 1.5,
-            )),
+            Text(
+              viewModel.erro!,
+              style: const TextStyle(
+                color: AppTheme.textoSecundario,
+                fontSize: 12,
+                height: 1.5,
+              ),
+            ),
           ],
           const SizedBox(height: 28),
           if (!viewModel.telefoneVinculado) ...[

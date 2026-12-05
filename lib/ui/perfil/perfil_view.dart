@@ -5,7 +5,6 @@ import '../../app/app_router.dart';
 import '../core/theme/app_theme.dart';
 import 'perfil_viewmodel.dart';
 
-/// Tela Meu perfil baseada no Figma do Achô.
 class PerfilView extends StatefulWidget {
   const PerfilView({super.key});
 
@@ -23,9 +22,7 @@ class _PerfilViewState extends State<PerfilView> {
   }
 
   void _mostrarMensagem(String texto) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(texto)),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
   }
 
   Future<void> _confirmarSaida() async {
@@ -55,7 +52,6 @@ class _PerfilViewState extends State<PerfilView> {
     if (!mounted) return;
 
     if (saiu) {
-      // Limpa o histórico das páginas autenticadas.
       Navigator.pushNamedAndRemoveUntil(
         context,
         AppRouter.boasVindas,
@@ -99,10 +95,7 @@ class _PerfilViewState extends State<PerfilView> {
             const SizedBox(height: 11),
             const Text(
               'Gerencie seus dados e publicações.',
-              style: TextStyle(
-                color: AppTheme.textoSecundario,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: AppTheme.textoSecundario, fontSize: 13),
             ),
             const SizedBox(height: 37),
             Row(
@@ -169,10 +162,7 @@ class _PerfilViewState extends State<PerfilView> {
             ),
             const SizedBox(height: 23),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 19,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 19),
               decoration: BoxDecoration(
                 color: AppTheme.verdeClaro,
                 borderRadius: BorderRadius.circular(17),
@@ -186,10 +176,7 @@ class _PerfilViewState extends State<PerfilView> {
                     ),
                   ),
                   const Expanded(
-                    child: _IndicadorPerfil(
-                      valor: '—',
-                      rotulo: 'Devoluções',
-                    ),
+                    child: _IndicadorPerfil(valor: '—', rotulo: 'Devoluções'),
                   ),
                 ],
               ),
@@ -229,10 +216,8 @@ class _PerfilViewState extends State<PerfilView> {
               titulo: 'Redefinir senha',
               descricao: 'Receba um link para redefinir sua senha',
               icone: Icons.lock_reset_outlined,
-              aoTocar: () => Navigator.pushNamed(
-                context,
-                AppRouter.recuperarSenha,
-              ),
+              aoTocar: () =>
+                  Navigator.pushNamed(context, AppRouter.recuperarSenha),
             ),
             const SizedBox(height: 22),
             OutlinedButton.icon(
@@ -244,9 +229,7 @@ class _PerfilViewState extends State<PerfilView> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.logout, size: 20),
-              label: Text(
-                viewModel.saindo ? 'Saindo...' : 'Sair da conta',
-              ),
+              label: Text(viewModel.saindo ? 'Saindo...' : 'Sair da conta'),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
                 foregroundColor: const Color(0xFFAE3434),
@@ -264,36 +247,30 @@ class _PerfilViewState extends State<PerfilView> {
 }
 
 class _IndicadorPerfil extends StatelessWidget {
-  const _IndicadorPerfil({
-    required this.valor,
-    required this.rotulo,
-  });
+  const _IndicadorPerfil({required this.valor, required this.rotulo});
 
   final String valor;
   final String rotulo;
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            valor,
-            style: const TextStyle(
-              color: AppTheme.verdePrincipal,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 9),
-          Text(
-            rotulo,
-            style: const TextStyle(
-              color: AppTheme.textoSecundario,
-              fontSize: 12,
-            ),
-          ),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        valor,
+        style: const TextStyle(
+          color: AppTheme.verdePrincipal,
+          fontSize: 24,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      const SizedBox(height: 9),
+      Text(
+        rotulo,
+        style: const TextStyle(color: AppTheme.textoSecundario, fontSize: 12),
+      ),
+    ],
+  );
 }
 
 class _OpcaoPerfil extends StatelessWidget {
@@ -311,62 +288,55 @@ class _OpcaoPerfil extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        child: InkWell(
-          onTap: aoTocar,
+    color: Colors.white,
+    child: InkWell(
+      onTap: aoTocar,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(0xFFE4ECE7)),
           borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFFE4ECE7)),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: AppTheme.verdeClaro,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    icone,
-                    color: AppTheme.verdePrincipal,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        titulo,
-                        style: const TextStyle(
-                          color: AppTheme.textoPrincipal,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        descricao,
-                        style: const TextStyle(
-                          color: AppTheme.textoSecundario,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(
-                  Icons.chevron_right,
-                  color: AppTheme.textoSecundario,
-                ),
-              ],
-            ),
-          ),
         ),
-      );
+        child: Row(
+          children: [
+            Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                color: AppTheme.verdeClaro,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icone, color: AppTheme.verdePrincipal, size: 24),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titulo,
+                    style: const TextStyle(
+                      color: AppTheme.textoPrincipal,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    descricao,
+                    style: const TextStyle(
+                      color: AppTheme.textoSecundario,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: AppTheme.textoSecundario),
+          ],
+        ),
+      ),
+    ),
+  );
 }

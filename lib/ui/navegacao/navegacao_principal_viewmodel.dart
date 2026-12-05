@@ -6,10 +6,9 @@ enum AbaPrincipal { inicio, buscar, publicar, avisos, perfil }
 /// Guarda somente o estado da navegação principal.
 /// Cada tela mantém seu próprio ViewModel e suas responsabilidades.
 class NavegacaoPrincipalViewModel extends ChangeNotifier {
-  NavegacaoPrincipalViewModel({
-    AbaPrincipal abaInicial = AbaPrincipal.inicio,
-  })  : _abaSelecionada = abaInicial,
-        _abasVisitadas = {abaInicial};
+  NavegacaoPrincipalViewModel({AbaPrincipal abaInicial = AbaPrincipal.inicio})
+    : _abaSelecionada = abaInicial,
+      _abasVisitadas = {abaInicial};
 
   AbaPrincipal _abaSelecionada;
   final Set<AbaPrincipal> _abasVisitadas;
@@ -18,7 +17,6 @@ class NavegacaoPrincipalViewModel extends ChangeNotifier {
   int get indiceSelecionado => _abaSelecionada.index;
   bool abaFoiVisitada(AbaPrincipal aba) => _abasVisitadas.contains(aba);
 
-  /// Identifica a opção tocada no BottomNavigationBar com switch case.
   void selecionarIndice(int indice) {
     switch (indice) {
       case 0:

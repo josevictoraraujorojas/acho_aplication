@@ -6,8 +6,6 @@ import '../core/utils/mensagem_erro.dart';
 
 enum FiltroPublicacoes { todos, achados, perdidos }
 
-/// Busca local sobre o lote recente retornado pelo Firestore.
-/// A paginação e pesquisa de texto em larga escala serão outra etapa.
 class BuscarViewModel extends ChangeNotifier {
   BuscarViewModel(this._repositorio);
 
@@ -25,17 +23,21 @@ class BuscarViewModel extends ChangeNotifier {
 
   List<Publicacao> get resultados {
     final termo = _pesquisa.trim().toLowerCase();
-    return List.unmodifiable(_publicacoes.where((publicacao) {
-      final correspondeTipo = switch (_filtro) {
-        FiltroPublicacoes.todos => true,
-        FiltroPublicacoes.achados => publicacao.tipo == TipoPublicacao.achado,
-        FiltroPublicacoes.perdidos => publicacao.tipo == TipoPublicacao.perdido,
-      };
-      final correspondeTexto = termo.isEmpty ||
-          publicacao.titulo.toLowerCase().contains(termo) ||
-          publicacao.local.toLowerCase().contains(termo);
-      return correspondeTipo && correspondeTexto;
-    }));
+    return List.unmodifiable(
+      _publicacoes.where((publicacao) {
+        final correspondeTipo = switch (_filtro) {
+          FiltroPublicacoes.todos => true,
+          FiltroPublicacoes.achados => publicacao.tipo == TipoPublicacao.achado,
+          FiltroPublicacoes.perdidos =>
+            publicacao.tipo == TipoPublicacao.perdido,
+        };
+        final correspondeTexto =
+            termo.isEmpty ||
+            publicacao.titulo.toLowerCase().contains(termo) ||
+            publicacao.local.toLowerCase().contains(termo);
+        return correspondeTipo && correspondeTexto;
+      }),
+    );
   }
 
   void pesquisar(String texto) {

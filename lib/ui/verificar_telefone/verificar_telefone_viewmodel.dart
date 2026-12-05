@@ -4,7 +4,6 @@ import '../../data/repositories/autenticacao_repository.dart';
 import '../../data/repositories/usuario_repository.dart';
 import '../core/utils/mensagem_erro.dart';
 
-/// Segunda etapa: depois de verificar o SMS, cria o perfil definitivo.
 class VerificarTelefoneViewModel extends ChangeNotifier {
   VerificarTelefoneViewModel(this._autenticacao, this._usuarios);
 
@@ -28,15 +27,18 @@ class VerificarTelefoneViewModel extends ChangeNotifier {
   String? validarTelefone(String numero) {
     final digitos = numero.replaceAll(RegExp(r'\D'), '');
     final nacional = digitos.startsWith('55') && digitos.length == 13
-        ? digitos.substring(2) : digitos;
+        ? digitos.substring(2)
+        : digitos;
     return RegExp(r'^\d{11}$').hasMatch(nacional)
-        ? null : 'Informe um celular com DDD e 11 dígitos.';
+        ? null
+        : 'Informe um celular com DDD e 11 dígitos.';
   }
 
   String normalizarTelefone(String numero) {
     final digitos = numero.replaceAll(RegExp(r'\D'), '');
     final nacional = digitos.startsWith('55') && digitos.length == 13
-        ? digitos.substring(2) : digitos;
+        ? digitos.substring(2)
+        : digitos;
     return '+55$nacional';
   }
 
@@ -85,8 +87,10 @@ class VerificarTelefoneViewModel extends ChangeNotifier {
             _telefoneVinculado = true;
             await _finalizarPerfilConfirmado();
           } catch (falha) {
-            _erro = 'O número foi confirmado, mas não foi possível '
-                'concluir o perfil: ' + mensagemErro(falha);
+            _erro =
+                'O número foi confirmado, mas não foi possível '
+                    'concluir o perfil: ' +
+                mensagemErro(falha);
           } finally {
             _carregando = false;
             notifyListeners();
@@ -130,7 +134,8 @@ class VerificarTelefoneViewModel extends ChangeNotifier {
       }
       _erro = _telefoneVinculado
           ? 'Telefone confirmado, mas não foi possível concluir '
-              'o perfil: ' + mensagemErro(falha)
+                    'o perfil: ' +
+                mensagemErro(falha)
           : mensagemErro(falha);
     } finally {
       _carregando = false;
@@ -147,8 +152,10 @@ class VerificarTelefoneViewModel extends ChangeNotifier {
     try {
       await _finalizarPerfilConfirmado();
     } catch (falha) {
-      _erro = 'Não foi possível salvar seu perfil: ' +
-          mensagemErro(falha) + ' Tente novamente.';
+      _erro =
+          'Não foi possível salvar seu perfil: ' +
+          mensagemErro(falha) +
+          ' Tente novamente.';
     } finally {
       _carregando = false;
       notifyListeners();

@@ -25,7 +25,7 @@ class ContaConfirmadaView extends StatelessWidget {
             const SizedBox(height: 45),
             FilledButton(
               onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                context, AppRouter.boasVindas, (_) => false,
+                context, AppRouter.principal, (_) => false,
               ),
               child: const Text('Ir para o início'),
             ),

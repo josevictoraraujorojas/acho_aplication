@@ -46,7 +46,7 @@ class _LoginViewState extends State<LoginView> {
       !usuario.emailVerificado
           ? AppRouter.verificarEmail
           : usuario.telefoneVerificado != null
-              ? AppRouter.contaConfirmada
+              ? AppRouter.principal
               : AppRouter.verificarTelefone,
       (rota) => rota.isFirst,
     );

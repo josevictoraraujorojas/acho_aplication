@@ -47,6 +47,44 @@ O `MainActivity` em `android/app/src/main/AndroidManifest.xml` **não define `an
 
 Ainda é necessário configurar SHA-1/SHA-256 no Console Firebase e utilizar uma imagem de emulador adequada. Caso o retorno continue falhando, inspecionar os logs e a URL que permanece aberta após o desafio.
 
+## Seção principal (Figma)
+
+Foram implementadas as telas **Início**, **Buscar e filtrar** e **Detalhes do objeto**.
+Os resultados são buscados na coleção `publicacoes` do Firestore e
+**não são preenchidos com exemplos fictícios**. Se não existirem registros,
+aparecerá uma mensagem indicando que ainda não há publicações.
+
+Estrutura dos documentos públicos esperados (coleção `publicacoes`):
+
+```text
+publicacoes/{idGeradoPeloFirestore}
+  titulo: string
+  descricao: string
+  local: string
+  tipo: "achado" | "perdido"
+  usuarioId: string                    # UID do autor
+  nomePublicador: string               # somente nome de exibição
+  imagemUrl: string | null             # URL de imagem pública, se existir
+  criadoEm: timestamp                  # Firestore Timestamp
+```
+
+Nunca inclua senha, e-mail, telefone nem informações privadas do usuário em
+`publicacoes`. O perfil completo permanece na coleção `usuarios`.
+
+- **Início:** lista até 10 publicações recentes, com opção de atualizar.
+- **Buscar:** lista até 40 publicações recentes e filtra localmente por título,
+  local e tipo (Todos/Achados/Perdidos). Não é pesquisa global nem paginada.
+- **Detalhes:** consulta o documento por ID e mostra os campos públicos.
+- **Barra inferior:** Início e Buscar funcionam; Publicar, Avisos e Perfil
+  exibem uma mensagem informando que serão implementados.
+- **Solicitar devolução:** o botão está presente no detalhe dos achados, mas
+  a solicitação será implementada junto às regras de devolução e autorização.
+
+O arquivo `firestore.rules` recebeu regras de **somente leitura** para
+`publicacoes`, restrita a contas autenticadas com e-mail e telefone verificados.
+**Revise e publique as regras no Firebase antes de testar as consultas.**
+Não existem ainda permissões de escrita, pois a tela de Publicar não foi criada.
+
 ## Fluxos implementados
 
 - **Cadastro:** nome, e-mail, celular com DDD, senha, confirmação e aceite dos termos. `FirebaseAuth.createUserWithEmailAndPassword` cria a conta e o Firestore salva o perfil em `usuarios/{uid}`. O número digitado fica em `telefonePendente` até o SMS ser confirmado.

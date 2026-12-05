@@ -43,5 +43,16 @@ service cloud.firestore {
 
       allow delete: if false;
     }
+
+    // Publicações são lidas por membros autenticados e verificados.
+    // Somente dados públicos devem ser armazenados nesta coleção.
+    // As permissões de criação e edição serão adicionadas junto à tela
+    // de publicação, com validação de proprietário, campos e conteúdo.
+    match /publicacoes/{publicacaoId} {
+      allow get, list: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.phone_number is string;
+      allow create, update, delete: if false;
+    }
   }
 }

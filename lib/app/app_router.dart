@@ -218,11 +218,7 @@ class AppRouter {
               context.read<AutenticacaoRepository>(),
               context.read<UsuarioRepository>(),
             ),
-            child: LoginView(
-              emailInicial: settings.arguments is String
-                  ? settings.arguments as String
-                  : null,
-            ),
+            child: const LoginView(),
           ),
         );
       case recuperarSenha:

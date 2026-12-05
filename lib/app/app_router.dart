@@ -201,7 +201,6 @@ class AppRouter {
             return ChangeNotifierProvider(
               create: (ctx) => CadastroViewModel(
                 autenticacaoRepository: ctx.read<AutenticacaoRepository>(),
-                usuarioRepository: ctx.read<UsuarioRepository>(),
               ),
               child: const CadastroView(),
             );

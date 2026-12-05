@@ -18,7 +18,9 @@ class VerificarEmailViewModel extends ChangeNotifier {
   String? _erro;
   String? _aviso;
   String? _emailPendente;
+  bool _requerNovoLogin = false;
 
+  bool get requerNovoLogin => _requerNovoLogin;
   bool get carregando => _carregando;
   bool get verificado => _verificado;
   String? get erro => _erro;
@@ -52,6 +54,7 @@ class VerificarEmailViewModel extends ChangeNotifier {
     _carregando = true;
     _erro = null;
     _aviso = null;
+    _requerNovoLogin = false;
     notifyListeners();
 
     try {
@@ -59,8 +62,9 @@ class VerificarEmailViewModel extends ChangeNotifier {
       await _autenticacao.solicitarAlteracaoEmail(endereco);
       _emailPendente = endereco;
       return true;
-    } catch (erro) {
-      _erro = mensagemErro(erro);
+    } catch (falha) {
+      _requerNovoLogin = sessaoPrecisaSerRenovada(falha);
+      _erro = mensagemErro(falha);
       return false;
     } finally {
       _carregando = false;
@@ -78,8 +82,11 @@ class VerificarEmailViewModel extends ChangeNotifier {
     try {
       _verificado = await _autenticacao.conferirEmail();
       if (!_verificado) {
-        _erro = 'O e-mail ainda não foi confirmado. Abra o link recebido '
-            'e tente novamente.';
+        _erro = _emailPendente != null
+            ? 'Se você já confirmou o link do novo e-mail, entre novamente '
+                'com esse endereço e sua senha para atualizar a sessão.'
+            : 'O e-mail ainda não foi confirmado. Abra o link recebido '
+                'e tente novamente.';
         return false;
       }
 
@@ -97,8 +104,9 @@ class VerificarEmailViewModel extends ChangeNotifier {
       }
       _emailPendente = null;
       return true;
-    } catch (erro) {
-      _erro = mensagemErro(erro);
+    } catch (falha) {
+      _requerNovoLogin = sessaoPrecisaSerRenovada(falha);
+      _erro = mensagemErro(falha);
       return false;
     } finally {
       _carregando = false;
@@ -110,6 +118,11 @@ class VerificarEmailViewModel extends ChangeNotifier {
   /// Caso contrário, reenvia a verificação para o endereço cadastrado.
   Future<bool> reenviar() async {
     if (_carregando) return false;
+    if (_requerNovoLogin) {
+      _erro = 'Entre novamente para continuar com o e-mail atualizado.';
+      notifyListeners();
+      return false;
+    }
     _carregando = true;
     _erro = null;
     _aviso = null;
@@ -122,14 +135,19 @@ class VerificarEmailViewModel extends ChangeNotifier {
         await _autenticacao.enviarVerificacaoEmail();
       }
       return true;
-    } catch (erro) {
-      _erro = mensagemErro(erro);
+    } catch (falha) {
+      _requerNovoLogin = sessaoPrecisaSerRenovada(falha);
+      _erro = mensagemErro(falha);
       return false;
     } finally {
       _carregando = false;
       notifyListeners();
     }
   }
+
+  /// Encerra a sessão antiga. A View navega para o login e informa
+  /// o endereço digitado, sem guardar nem transportar a senha.
+  Future<void> prepararNovoLogin() => _autenticacao.sair();
 
   Future<void> sair() => _autenticacao.sair();
 }

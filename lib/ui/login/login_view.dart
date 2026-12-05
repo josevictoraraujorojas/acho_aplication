@@ -7,7 +7,10 @@ import '../core/widgets/campo_acho.dart';
 import 'login_viewmodel.dart';
 
 class LoginView extends StatefulWidget {
-  const LoginView({super.key});
+  const LoginView({super.key, this.emailInicial});
+
+  /// Preenchido quando a sessão anterior foi invalidada pela troca de e-mail.
+  final String? emailInicial;
 
   @override
   State<LoginView> createState() => _LoginViewState();
@@ -18,6 +21,14 @@ class _LoginViewState extends State<LoginView> {
   final _email = TextEditingController();
   final _senha = TextEditingController();
   bool _mostrarSenha = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.emailInicial != null) {
+      _email.text = widget.emailInicial!;
+    }
+  }
 
   @override
   void dispose() {

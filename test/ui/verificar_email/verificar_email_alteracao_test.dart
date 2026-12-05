@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:acho_aplication/data/repositories/autenticacao_repository.dart';
 import 'package:acho_aplication/data/repositories/usuario_repository.dart';
@@ -9,6 +10,7 @@ class _AutenticacaoTeste extends Fake implements AutenticacaoRepository {
   final List<String> operacoes = [];
   String emailAtual = 'errado@exemplo.com';
   bool emailConfirmado = false;
+  bool sessaoExpirada = false;
 
   @override
   UsuarioAutenticado? get usuarioAtual => UsuarioAutenticado(
@@ -30,7 +32,15 @@ class _AutenticacaoTeste extends Fake implements AutenticacaoRepository {
   @override
   Future<bool> conferirEmail() async {
     operacoes.add('conferir');
+    if (sessaoExpirada) {
+      throw FirebaseAuthException(code: 'user-token-expired');
+    }
     return emailConfirmado;
+  }
+
+  @override
+  Future<void> sair() async {
+    operacoes.add('sair');
   }
 }
 
@@ -108,4 +118,38 @@ void main() {
     expect(vm.erro, isNull);
     vm.dispose();
   });
+  test('Sessão antiga expirada solicita novo login com mesmo usuário', () async {
+    final autenticacao = _AutenticacaoTeste();
+    final vm = VerificarEmailViewModel(autenticacao, _UsuariosTeste());
+
+    expect(await vm.alterarEmail('certo@exemplo.com'), isTrue);
+    autenticacao.sessaoExpirada = true;
+
+    expect(await vm.conferir(), isFalse);
+    expect(vm.requerNovoLogin, isTrue);
+    expect(vm.erro, contains('sessão'));
+    expect(await vm.reenviar(), isFalse);
+    expect(autenticacao.operacoes, [
+      'solicitar:certo@exemplo.com',
+      'conferir',
+    ]);
+
+    await vm.prepararNovoLogin();
+    expect(autenticacao.operacoes.last, 'sair');
+    vm.dispose();
+  });
+
+  test('E-mail não verificado mantém acesso bloqueado', () async {
+    final autenticacao = _AutenticacaoTeste();
+    final vm = VerificarEmailViewModel(autenticacao, _UsuariosTeste());
+    expect(await vm.alterarEmail('certo@exemplo.com'), isTrue);
+
+    expect(await vm.conferir(), isFalse);
+    expect(vm.verificado, isFalse);
+    expect(vm.requerNovoLogin, isFalse);
+    expect(vm.erro, contains('entre novamente'));
+    vm.dispose();
+  });
+
 }
+

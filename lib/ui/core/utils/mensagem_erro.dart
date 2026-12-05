@@ -1,6 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+/// Erros indicativos de que uma sessão anterior não pode mais acessar o Auth.
+/// Uma troca de e-mail confirmada pode invalidar a sessão antiga.
+bool sessaoPrecisaSerRenovada(Object erro) =>
+    erro is FirebaseAuthException &&
+    (erro.code == 'user-token-expired' ||
+        erro.code == 'invalid-user-token' ||
+        erro.code == 'user-signed-out');
+
 /// Tradução de mensagens técnicas sem expor detalhes internos.
 String mensagemErro(Object erro) {
   if (erro is FirebaseAuthException) {
@@ -8,8 +16,13 @@ String mensagemErro(Object erro) {
       case 'email-already-in-use':
         return 'Este e-mail já está cadastrado.';
       case 'requires-recent-login':
-        return 'Por segurança, saia e entre novamente com sua conta '
-            'antes de alterar o e-mail.';
+        return 'Por segurança, entre novamente na sua conta antes '
+            'de alterar o e-mail.';
+      case 'user-token-expired':
+      case 'invalid-user-token':
+      case 'user-signed-out':
+        return 'Sua sessão precisa ser renovada. Entre novamente com '
+            'seu e-mail atualizado e a senha da conta.';
       case 'invalid-email':
         return 'Informe um e-mail válido.';
       case 'weak-password':

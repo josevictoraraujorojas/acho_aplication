@@ -85,6 +85,26 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
     );
   }
 
+  Future<void> _entrarComEmailAtualizado() async {
+    final viewModel = context.read<VerificarEmailViewModel>();
+    final emailParaLogin = viewModel.emailPendente ?? viewModel.email;
+    try {
+      await viewModel.prepararNovoLogin();
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRouter.login,
+        (rota) => false,
+        arguments: emailParaLogin,
+      );
+    } catch (_) {
+      if (mounted) {
+        _mostrarMensagem('Não foi possível reiniciar a sessão. '
+            'Tente sair da conta e entrar novamente.');
+      }
+    }
+  }
+
   Future<void> _sair() async {
     try {
       await context.read<VerificarEmailViewModel>().sair();
@@ -194,12 +214,32 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
                 : const Text('Já confirmei meu e-mail'),
           ),
           const SizedBox(height: 12),
-          Center(
-            child: TextButton(
-              onPressed: viewModel.carregando ? null : _reenviarLink,
-              child: const Text('Reenviar link de verificação'),
+          if (!viewModel.requerNovoLogin)
+            Center(
+              child: TextButton(
+                onPressed: viewModel.carregando ? null : _reenviarLink,
+                child: const Text('Reenviar link de verificação'),
+              ),
             ),
-          ),
+          if (viewModel.emailPendente != null || viewModel.requerNovoLogin) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'Depois de confirmar o link, pode ser necessário entrar '
+              'novamente. Use o novo e-mail e a mesma senha do cadastro.',
+              style: TextStyle(
+                color: AppTheme.textoSecundario,
+                fontSize: 12,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: viewModel.carregando ? null : _entrarComEmailAtualizado,
+              child: Text(viewModel.emailPendente == null
+                  ? 'Entrar novamente'
+                  : 'Entrar com o novo e-mail'),
+            ),
+          ],
           const SizedBox(height: 12),
           Center(
             child: TextButton(

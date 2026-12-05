@@ -33,9 +33,13 @@ class LoginViewModel extends ChangeNotifier {
       final usuario = await operacao();
       try {
         await _usuarios.garantirPerfil(usuario);
+        if (usuario.emailVerificado) {
+          // Após novo login, sincroniza um e-mail alterado por link.
+          await _usuarios.atualizarEmailVerificado(usuario);
+        }
       } catch (_) {
-        // O login é bem-sucedido mesmo que o Firestore esteja indisponível.
-        // A recuperação do perfil poderá ser feita na próxima etapa.
+        // Não anula um login válido devido a falhas no Firestore.
+        // As regras do Firestore devem permitir a atualização segura.
       }
       return usuario;
     } catch (e) {

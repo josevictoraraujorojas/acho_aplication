@@ -29,6 +29,36 @@ class VerificarEmailViewModel extends ChangeNotifier {
   String? get aviso => _aviso;
   String? get emailPendente => _emailPendente;
   String get email => _autenticacao.usuarioAtual?.email ?? '';
+
+  /// Recupera o endereço pendente do perfil para manter a correção
+  /// mesmo que o app seja reiniciado.
+  Future<void> carregarEmailPendente() async {
+    final usuario = _autenticacao.usuarioAtual;
+    if (usuario == null || _emailPendente != null) return;
+    try {
+      final perfil = await _usuarios.buscar(usuario.uid);
+      final pendente = perfil?.emailPendente;
+
+      // Se há uma correção ainda diferente do e-mail no Authentication,
+      // preserva-a mesmo quando o e-mail antigo já estava verificado.
+      if (pendente != null && pendente.isNotEmpty &&
+          pendente.toLowerCase() != usuario.email.toLowerCase()) {
+        _emailPendente = pendente;
+        notifyListeners();
+        return;
+      }
+
+      // Caso o Auth tenha confirmado o mesmo endereço pendente,
+      // promove esse e-mail no Firestore e remove a pendência.
+      if (usuario.emailVerificado &&
+          (perfil == null || perfil.email != usuario.email ||
+              perfil.emailPendente != null)) {
+        await _usuarios.atualizarEmailVerificado(usuario);
+      }
+    } catch (_) {
+      // A indisponibilidade do Firestore não bloqueia a verificação do Auth.
+    }
+  }
   bool get telefoneVerificado =>
       _autenticacao.usuarioAtual?.telefoneVerificado != null;
 
@@ -78,6 +108,15 @@ class VerificarEmailViewModel extends ChangeNotifier {
       final endereco = novoEmail.trim();
       await _autenticacao.solicitarAlteracaoEmail(endereco);
       _emailPendente = endereco;
+      try {
+        final usuario = _autenticacao.usuarioAtual;
+        if (usuario != null) {
+          await _usuarios.salvarEmailPendente(usuario, endereco);
+        }
+      } catch (_) {
+        _aviso = 'O link foi enviado, mas o endereço pendente não pôde '
+            'ser salvo no Firestore. A verificação continua disponível.';
+      }
       return true;
     } catch (falha) {
       _requerNovoLogin = sessaoPrecisaSerRenovada(falha);
@@ -99,6 +138,14 @@ class VerificarEmailViewModel extends ChangeNotifier {
 
     try {
       _verificado = await _autenticacao.conferirEmail();
+      if (_verificado && _emailPendente != null &&
+          _autenticacao.usuarioAtual?.email.toLowerCase() !=
+              _emailPendente!.toLowerCase()) {
+        _verificado = false;
+        _erro = 'O link do novo e-mail ainda não foi confirmado. '
+            'Confirme o endereço solicitado antes de continuar.';
+        return false;
+      }
       if (!_verificado) {
         _erro = _emailPendente != null
             ? 'Confirme o link recebido no novo e-mail e atualize sua sessão '
@@ -152,6 +199,13 @@ class VerificarEmailViewModel extends ChangeNotifier {
 
       _uidDoCadastro ??= usuario.uid;
       _verificado = await _autenticacao.conferirEmail();
+      if (_verificado &&
+          _autenticacao.usuarioAtual?.email.toLowerCase() !=
+              emailCorrigido.trim().toLowerCase()) {
+        _verificado = false;
+        _erro = 'O Firebase ainda não confirmou este endereço na conta.';
+        return false;
+      }
       if (!_verificado) {
         _erro = 'O novo e-mail ainda não foi confirmado. '
             'Abra o link e tente novamente.';
@@ -216,5 +270,4 @@ class VerificarEmailViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> sair() => _autenticacao.sair();
 }

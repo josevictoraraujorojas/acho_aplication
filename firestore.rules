@@ -7,20 +7,37 @@ service cloud.firestore {
         return request.auth != null && request.auth.uid == uid;
       }
 
-      // O perfil é privado. Telefone pendente não é um contato público.
+      // O perfil é privado. E-mail e telefone pendentes não são contatos públicos.
       allow read: if dono();
 
       allow create: if dono()
         && request.resource.data.keys().hasOnly([
-          'uid', 'nome', 'email', 'telefone', 'telefonePendente',
-          'criadoEm', 'atualizadoEm'
+          'uid', 'nome', 'email', 'emailPendente',
+          'telefone', 'telefonePendente', 'criadoEm', 'atualizadoEm'
+        ])
+        && request.resource.data.keys().hasAll([
+          'uid', 'nome', 'email', 'emailPendente',
+          'telefone', 'telefonePendente', 'criadoEm', 'atualizadoEm'
         ])
         && request.resource.data.uid == uid
-        && request.resource.data.email == request.auth.token.email
         && request.resource.data.nome is string
         && request.resource.data.telefone == null
+        && (request.resource.data.telefonePendente == null
+            || request.resource.data.telefonePendente is string)
         && request.resource.data.criadoEm == request.time
-        && request.resource.data.atualizadoEm == request.time;
+        && request.resource.data.atualizadoEm == request.time
+        && (
+          // Cadastro inicial: o e-mail ainda não está verificado.
+          (request.resource.data.email == null
+            && request.resource.data.emailPendente is string
+            && request.resource.data.emailPendente ==
+                request.auth.token.email)
+          ||
+          // Conta cuja verificação já foi feita no Authentication.
+          (request.auth.token.email_verified == true
+            && request.resource.data.email == request.auth.token.email
+            && request.resource.data.emailPendente == null)
+        );
 
       // O cliente só pode registrar um número confirmado pelo Firebase Auth.
       allow update: if dono()
@@ -32,13 +49,24 @@ service cloud.firestore {
         && request.resource.data.telefonePendente == null
         && request.resource.data.atualizadoEm == request.time;
 
-      // Só sincroniza o e-mail após o novo endereço ser confirmado no Auth.
-      // Nenhum outro campo pode ser alterado por essa permissão.
+      // Endereço pendente: nunca autoriza modificar o e-mail confirmado.
       allow update: if dono()
         && request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly(['email', 'atualizadoEm'])
+          .affectedKeys().hasOnly(['emailPendente', 'atualizadoEm'])
+        && request.resource.data.emailPendente is string
+        && request.resource.data.emailPendente.size() <= 254
+        && request.resource.data.atualizadoEm == request.time;
+
+      // Promoção de e-mail só quando confirmado no Authentication.
+      // email e emailPendente são atualizados atomicamente.
+      allow update: if dono()
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'email', 'emailPendente', 'atualizadoEm'
+          ])
         && request.auth.token.email_verified == true
         && request.resource.data.email == request.auth.token.email
+        && request.resource.data.emailPendente == null
         && request.resource.data.atualizadoEm == request.time;
 
       allow delete: if false;

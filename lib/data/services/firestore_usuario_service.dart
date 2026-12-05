@@ -13,13 +13,15 @@ class FirestoreUsuarioService {
   Future<void> criar({
     required String uid,
     required String nome,
-    required String email,
+    required String? email,
+    String? emailPendente,
     String? telefonePendente,
   }) async {
     await _doc(uid).set({
       'uid': uid,
       'nome': nome,
       'email': email,
+      'emailPendente': emailPendente,
       'telefone': null,
       'telefonePendente': telefonePendente,
       'criadoEm': FieldValue.serverTimestamp(),
@@ -27,9 +29,19 @@ class FirestoreUsuarioService {
     });
   }
 
+  /// Guarda apenas o endereço cuja confirmação ainda está pendente.
+  Future<void> atualizarEmailPendente(String uid, String novoEmail) async {
+    await _doc(uid).update({
+      'emailPendente': novoEmail,
+      'atualizadoEm': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Promove o endereço confirmado e limpa o valor pendente na mesma operação.
   Future<void> atualizarEmailVerificado(String uid, String novoEmail) async {
     await _doc(uid).update({
       'email': novoEmail,
+      'emailPendente': null,
       'atualizadoEm': FieldValue.serverTimestamp(),
     });
   }

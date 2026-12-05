@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:acho_aplication/data/repositories/autenticacao_repository.dart';
 import 'package:acho_aplication/data/repositories/usuario_repository.dart';
 import 'package:acho_aplication/domain/models/usuario_autenticado.dart';
+import 'package:acho_aplication/domain/models/usuario_perfil.dart';
 import 'package:acho_aplication/ui/verificar_email/verificar_email_viewmodel.dart';
 
 class _AutenticacaoTeste extends Fake implements AutenticacaoRepository {
@@ -59,6 +60,23 @@ class _AutenticacaoTeste extends Fake implements AutenticacaoRepository {
 class _UsuariosTeste extends Fake implements UsuarioRepository {
   final List<String> emailsSincronizados = [];
   bool falhaNaSincronizacao = false;
+  String? emailPendenteSalvo;
+
+  @override
+  Future<void> salvarEmailPendente(
+    UsuarioAutenticado usuario,
+    String novoEmail,
+  ) async {
+    emailPendenteSalvo = novoEmail;
+  }
+
+  @override
+  Future<UsuarioPerfil?> buscar(String uid) async => UsuarioPerfil(
+    uid: uid,
+    nome: 'Teste',
+    email: null,
+    emailPendente: emailPendenteSalvo ?? 'errado@exemplo.com',
+  );
 
   @override
   Future<void> atualizarEmailVerificado(UsuarioAutenticado usuario) async {
@@ -70,13 +88,15 @@ class _UsuariosTeste extends Fake implements UsuarioRepository {
 void main() {
   test('Não permite e-mail vazio, inválido nem endereço atual', () async {
     final autenticacao = _AutenticacaoTeste();
-    final viewModel = VerificarEmailViewModel(autenticacao, _UsuariosTeste());
+    final usuarios = _UsuariosTeste();
+    final viewModel = VerificarEmailViewModel(autenticacao, usuarios);
 
     expect(viewModel.validarNovoEmail(''), isNotNull);
     expect(viewModel.validarNovoEmail('invalido'), isNotNull);
     expect(viewModel.validarNovoEmail('ERRADO@exemplo.com'), isNotNull);
     expect(await viewModel.alterarEmail('certo@exemplo.com'), isTrue);
     expect(viewModel.emailPendente, 'certo@exemplo.com');
+    expect(usuarios.emailPendenteSalvo, 'certo@exemplo.com');
     expect(autenticacao.emailAtual, 'errado@exemplo.com');
     viewModel.dispose();
   });
@@ -158,4 +178,38 @@ void main() {
     expect(viewModel.erro, isNull);
     viewModel.dispose();
   });
+  test('Ao recuperar correção pendente, usa o endereço salvo no perfil', () async {
+    final autenticacao = _AutenticacaoTeste();
+    final usuarios = _UsuariosTeste()
+      ..emailPendenteSalvo = 'corrigido@exemplo.com';
+    final viewModel = VerificarEmailViewModel(autenticacao, usuarios);
+
+    await viewModel.carregarEmailPendente();
+
+    expect(viewModel.emailPendente, 'corrigido@exemplo.com');
+    viewModel.dispose();
+  });
+
+  test('Não trata o e-mail inicial como alteração pendente', () async {
+    final autenticacao = _AutenticacaoTeste();
+    final usuarios = _UsuariosTeste();
+    final viewModel = VerificarEmailViewModel(autenticacao, usuarios);
+
+    await viewModel.carregarEmailPendente();
+
+    expect(viewModel.emailPendente, isNull);
+    viewModel.dispose();
+  });
+
+  test('Não avança com e-mail antigo verificado e correção ainda pendente', () async {
+    final autenticacao = _AutenticacaoTeste()..emailConfirmado = true;
+    final viewModel = VerificarEmailViewModel(
+        autenticacao, _UsuariosTeste());
+
+    expect(await viewModel.alterarEmail('corrigido@exemplo.com'), isTrue);
+    expect(await viewModel.conferir(), isFalse);
+    expect(viewModel.verificado, isFalse);
+    viewModel.dispose();
+  });
+
 }

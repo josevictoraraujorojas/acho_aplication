@@ -27,6 +27,16 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
   bool _confirmandoEmailCorrigido = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<VerificarEmailViewModel>().carregarEmailPendente();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _novoEmail.dispose();
     _emailConfirmacao.dispose();
@@ -51,8 +61,9 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
       setState(() => _editandoEmail = false);
       _novoEmail.clear();
       _mostrarMensagem(
-        'Enviamos um link para o novo e-mail. '
-        'Confirme esse endereço antes de continuar.',
+        viewModel.aviso ??
+            'Enviamos um link para o novo e-mail. '
+                'Confirme esse endereço antes de continuar.',
       );
     } else {
       _mostrarMensagem(viewModel.erro ?? 'Não foi possível alterar o e-mail.');
@@ -79,10 +90,9 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
   Future<void> _conferirEmail() async {
     final viewModel = context.read<VerificarEmailViewModel>();
 
-    // Quem corrigiu o endereço permanece na confirmação do CADASTRO.
-    // Não precisa passar pela tela de login.
-    if (viewModel.emailPendente != null ||
-        viewModel.requerNovoLogin) {
+    // Primeiro tenta a confirmação sem pedir senha. A atualização da
+    // sessão só será necessária se o token do Firebase tiver expirado.
+    if (viewModel.requerNovoLogin) {
       _abrirConfirmacaoCorrigida();
       return;
     }
@@ -130,18 +140,6 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
               'Confira sua caixa de entrada e a pasta de spam.'
           : viewModel.erro ?? 'Não foi possível reenviar o link.',
     );
-  }
-
-  Future<void> _sair() async {
-    try {
-      await context.read<VerificarEmailViewModel>().sair();
-      if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(
-        context, AppRouter.boasVindas, (_) => false,
-      );
-    } catch (_) {
-      if (mounted) _mostrarMensagem('Não foi possível sair da conta.');
-    }
   }
 
   @override
@@ -260,9 +258,9 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Depois de abrir o link, confirme o e-mail corrigido '
-              'e digite a senha que você criou no cadastro. '
-              'Isso atualiza a sessão da mesma conta, sem criar outra.',
+              'A sessão foi atualizada pelo Firebase após a alteração '
+              'do e-mail. Informe o endereço corrigido e sua senha '
+              'de cadastro para continuar na mesma conta.',
               style: TextStyle(
                 color: AppTheme.textoSecundario,
                 fontSize: 12,
@@ -310,13 +308,6 @@ class _VerificarEmailViewState extends State<VerificarEmailView> {
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          Center(
-            child: TextButton(
-              onPressed: viewModel.carregando ? null : _sair,
-              child: const Text('Sair da conta'),
-            ),
-          ),
         ],
       ),
     );

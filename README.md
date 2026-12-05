@@ -159,6 +159,33 @@ estiver verificada, o formulário continua na mesma tela de cadastro.
 Se o usuário reabrir o app após confirmar o link, poderá informar o
 endereço corrigido e a senha na etapa de confirmação, sem criar nova conta.
 
+## E-mail pendente durante o cadastro
+
+A coleção privada `usuarios/{uid}` diferencia o endereço ainda não verificado
+(`emailPendente`) do endereço confirmado (`email`). Ao cadastrar:
+`email = null` e `emailPendente = endereço digitado`; após a confirmação
+no Authentication, a operação de atualização atribui `email` ao endereço
+verificado e limpa `emailPendente` na mesma escrita. O número de telefone
+mantém o comportamento equivalente.
+
+Ao corrigir o e-mail na própria tela de cadastro, a solicitação de
+`verifyBeforeUpdateEmail` é seguida do registro do novo
+`emailPendente` no Firestore. O endereço confirmado anterior nunca é
+substituído por um endereço não verificado. Contas antigas também são
+atendidas, pois a promoção elimina o campo pendente mesmo se o documento
+já existir no formato anterior.
+
+**Importante:** o campo pendente não elimina a necessidade eventual de
+renovar o token do Firebase Authentication: a troca do endereço no Auth
+pode invalidar a sessão antiga. Quando necessário, o próprio formulário
+de verificação solicita a senha do cadastro sem redirecionar ao login.
+Não foi criado outro usuário. O botão de sair foi removido apenas da
+etapa de confirmação de e-mail do cadastro; o Perfil continua com logout.
+
+As regras atualizadas em `firestore.rules` precisam ser publicadas no
+Firebase Console antes dos testes. Sem elas, o Firestore rejeitará a
+criação ou atualização de `emailPendente`.
+
 ## Modelo do Firestore
 
 Coleção privada `usuarios`:
@@ -166,7 +193,8 @@ Coleção privada `usuarios`:
 usuarios/{uid}
   uid: string
   nome: string
-  email: string
+  email: string | null                   # confirmado no Firebase Auth
+  emailPendente: string | null           # ainda não confirmado
   telefone: string | null               # só depois da verificação do Firebase Auth
   telefonePendente: string | null       # acesso privado, nunca exibir como contato público
   criadoEm: timestamp

@@ -7,19 +7,9 @@ import 'package:acho_aplication/ui/principal/principal_viewmodel.dart';
 
 class _RepositorioTeste extends Fake implements PublicacoesRepository {
   final controlador = StreamController<List<Publicacao>>.broadcast();
-  bool cancelado = false;
-
   @override
   Stream<List<Publicacao>> observarRecentes({int limite = 40}) =>
-      controlador.stream.transform(
-        StreamTransformer.fromHandlers(
-          handleData: (itens, sink) => sink.add(itens),
-          handleDone: (sink) {
-            cancelado = true;
-            sink.close();
-          },
-        ),
-      );
+      controlador.stream;
 }
 
 Publicacao _publicacao(String titulo) => Publicacao(

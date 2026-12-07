@@ -21,6 +21,10 @@ class _AutenticacaoTeste extends Fake implements AutenticacaoRepository {
 class _PublicacoesTeste extends Fake implements PublicacoesRepository {
   @override
   Future<List<Publicacao>> listarRecentes({int limite = 40}) async => [];
+
+  @override
+  Stream<List<Publicacao>> observarRecentes({int limite = 40}) =>
+      Stream.value(<Publicacao>[]);
 }
 
 void main() {

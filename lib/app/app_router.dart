@@ -211,6 +211,7 @@ class AppRouter {
             return ChangeNotifierProvider(
               create: (ctx) => DetalhesObjetoViewModel(
                 ctx.read<PublicacoesRepository>(),
+                ctx.read<AutenticacaoRepository>(),
                 idPublicacao,
               ),
               child: const DetalhesObjetoView(),

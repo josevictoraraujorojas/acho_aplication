@@ -54,9 +54,6 @@ service cloud.firestore {
     }
 
     match /publicacoes/{publicacaoId} {
-      allow get, list: if request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.phone_number is string;
       function autenticado() {
         return request.auth != null
           && request.auth.token.email_verified == true
@@ -78,6 +75,46 @@ service cloud.firestore {
           && request.resource.data.status in ['ativo', 'devolvido'];
       }
 
+      function imagemValida() {
+        return request.resource.data.imagemUrl is string
+          && request.resource.data.imagemUrl.size() > 0
+          && request.resource.data.imagemCaminho is string
+          && request.resource.data.imagemCaminho.matches(
+            'publicacoes/' + request.auth.uid + '/' + publicacaoId
+            + '/[0-9]+[.](jpg|jpeg|png|webp)'
+          );
+      }
+
+      function editarAtivo() {
+        return resource.data.status == 'ativo'
+          && request.resource.data.status == 'ativo'
+          && !('devolvidoEm' in request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'titulo', 'local', 'descricao', 'data',
+            'imagemUrl', 'imagemCaminho', 'atualizadoEm'
+          ]);
+      }
+
+      function marcarDevolvido() {
+        return resource.data.status == 'ativo'
+          && request.resource.data.status == 'devolvido'
+          && request.resource.data.devolvidoEm == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'devolvidoEm', 'atualizadoEm'
+          ]);
+      }
+
+      function reativar() {
+        return resource.data.status == 'devolvido'
+          && request.resource.data.status == 'ativo'
+          && !('devolvidoEm' in request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'devolvidoEm', 'atualizadoEm'
+          ]);
+      }
+
+      allow get, list: if autenticado();
+
       allow create: if autenticado()
         && request.resource.data.keys().hasOnly([
           'usuarioId', 'nomePublicador', 'titulo', 'local', 'descricao',
@@ -92,13 +129,7 @@ service cloud.firestore {
         && request.resource.data.usuarioId == request.auth.uid
         && request.resource.data.nomePublicador is string
         && request.resource.data.nomePublicador.size() <= 120
-        && request.resource.data.imagemUrl is string
-        && request.resource.data.imagemUrl.size() > 0
-        && request.resource.data.imagemCaminho is string
-        && request.resource.data.imagemCaminho.matches(
-          'publicacoes/' + request.auth.uid + '/' + publicacaoId
-          + '/[0-9]+[.](jpg|jpeg|png|webp)'
-        )
+        && imagemValida()
         && request.resource.data.status == 'ativo'
         && request.resource.data.criadoEm == request.time
         && request.resource.data.atualizadoEm == request.time
@@ -110,21 +141,14 @@ service cloud.firestore {
         && request.resource.data.criadoEm == resource.data.criadoEm
         && request.resource.data.tipo == resource.data.tipo
         && request.resource.data.nomePublicador == resource.data.nomePublicador
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'titulo', 'local', 'descricao', 'data',
-          'imagemUrl', 'imagemCaminho', 'status', 'atualizadoEm'
-        ])
         && request.resource.data.atualizadoEm == request.time
-        && request.resource.data.imagemUrl is string
-        && request.resource.data.imagemUrl.size() > 0
-        && request.resource.data.imagemCaminho is string
-        && request.resource.data.imagemCaminho.matches(
-          'publicacoes/' + request.auth.uid + '/' + publicacaoId
-          + '/[0-9]+[.](jpg|jpeg|png|webp)'
-        )
-        && camposValidos();
+        && imagemValida()
+        && camposValidos()
+        && (editarAtivo() || marcarDevolvido() || reativar());
 
-      allow delete: if false;
+      allow delete: if autenticado()
+        && resource.data.usuarioId == request.auth.uid
+        && resource.data.status == 'ativo';
     }
   }
 }

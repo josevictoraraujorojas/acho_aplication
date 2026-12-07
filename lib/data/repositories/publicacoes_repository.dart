@@ -76,6 +76,14 @@ class PublicacoesRepository {
     if (publicacao.usuarioId != usuarioId) {
       throw StateError('Você só pode editar suas publicações.');
     }
+    if (publicacao.status != 'ativo') {
+      throw StateError('Reative a publicação antes de editar.');
+    }
+    final atual = await buscarPorId(publicacao.id);
+    if (atual == null || atual.usuarioId != usuarioId ||
+        atual.status != 'ativo') {
+      throw StateError('Esta publicação não está mais disponível para edição.');
+    }
     _validar(titulo, local, descricao, data);
     final campos = <String, dynamic>{
       'titulo': titulo,
@@ -113,10 +121,37 @@ class PublicacoesRepository {
     if (publicacao.usuarioId != usuarioId) {
       throw StateError('Você só pode alterar suas publicações.');
     }
-    if (!{'ativo', 'devolvido'}.contains(status)) {
-      throw StateError('Status inválido.');
+    if (!{'ativo', 'devolvido'}.contains(status) ||
+        publicacao.status == status) {
+      throw StateError('Transição de status inválida.');
     }
-    await _servico.atualizar(publicacao.id, {'status': status});
+    await _servico.atualizarStatus(publicacao.id, status);
+  }
+
+  Future<String?> excluir(Publicacao publicacao, String usuarioId) async {
+    if (publicacao.usuarioId != usuarioId) {
+      throw StateError('Você só pode excluir suas publicações.');
+    }
+    if (publicacao.status != 'ativo') {
+      throw StateError('Publicações devolvidas não podem ser excluídas.');
+    }
+    final atual = await buscarPorId(publicacao.id);
+    if (atual == null || atual.usuarioId != usuarioId ||
+        atual.status != 'ativo') {
+      throw StateError('Esta publicação não está mais disponível para exclusão.');
+    }
+
+    await _servico.excluir(atual.id);
+
+    final caminho = atual.imagemCaminho;
+    if (caminho != null && caminho.isNotEmpty) {
+      try {
+        await _storage.excluir(caminho);
+      } catch (_) {
+        return 'Publicação excluída, mas não foi possível remover a foto do Storage.';
+      }
+    }
+    return null;
   }
 
   void _validar(String titulo, String local, String descricao, DateTime data) {
@@ -150,6 +185,8 @@ class PublicacoesRepository {
       imagemUrl: (dados['imagemUrl'] as String?)?.trim(),
       imagemCaminho: (dados['imagemCaminho'] as String?)?.trim(),
       data: dados['data'] is DateTime ? dados['data'] as DateTime : null,
+      devolvidoEm: dados['devolvidoEm'] is DateTime
+          ? dados['devolvidoEm'] as DateTime : null,
       status: dados['status'] == 'devolvido' ? 'devolvido' : 'ativo',
     );
   }

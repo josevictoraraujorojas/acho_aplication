@@ -13,6 +13,7 @@ class Publicacao {
     this.imagemUrl,
     this.imagemCaminho,
     this.data,
+    this.devolvidoEm,
     this.status = 'ativo',
   });
 
@@ -27,6 +28,7 @@ class Publicacao {
   final String? imagemUrl;
   final String? imagemCaminho;
   final DateTime? data;
+  final DateTime? devolvidoEm;
   final String status;
 
   bool get foiAchado => tipo == TipoPublicacao.achado;

@@ -14,10 +14,27 @@ class FirestorePublicacoesService {
         'atualizadoEm': FieldValue.serverTimestamp()});
 
   Future<void> atualizar(String id, Map<String, dynamic> dados) =>
-      _colecao.doc(id).update({...dados, 'atualizadoEm': FieldValue.serverTimestamp()});
+      _colecao.doc(id).update({
+        ...dados,
+        'atualizadoEm': FieldValue.serverTimestamp(),
+      });
+
+  Future<void> atualizarStatus(String id, String status) {
+    final campos = <String, dynamic>{
+      'status': status,
+      'atualizadoEm': FieldValue.serverTimestamp(),
+      'devolvidoEm': status == 'devolvido'
+          ? FieldValue.serverTimestamp()
+          : FieldValue.delete(),
+    };
+    return _colecao.doc(id).update(campos);
+  }
+
+  Future<void> excluir(String id) => _colecao.doc(id).delete();
 
   Stream<List<Map<String, dynamic>>> observarRecentes({int limite = 40}) {
     return _colecao
+        .where('status', isEqualTo: 'ativo')
         .orderBy('criadoEm', descending: true)
         .limit(limite)
         .snapshots()
@@ -25,7 +42,8 @@ class FirestorePublicacoesService {
   }
 
   Future<List<Map<String, dynamic>>> listarRecentes({int limite = 40}) async {
-    final resultado = await _colecao.orderBy('criadoEm', descending: true)
+    final resultado = await _colecao.where('status', isEqualTo: 'ativo')
+        .orderBy('criadoEm', descending: true)
         .limit(limite).get();
     return resultado.docs.map(_dados).toList();
   }
@@ -64,6 +82,8 @@ class FirestorePublicacoesService {
           ? (dados['criadoEm'] as Timestamp).toDate() : null,
       'data': dados['data'] is Timestamp
           ? (dados['data'] as Timestamp).toDate() : null,
+      'devolvidoEm': dados['devolvidoEm'] is Timestamp
+          ? (dados['devolvidoEm'] as Timestamp).toDate() : null,
     };
   }
 }

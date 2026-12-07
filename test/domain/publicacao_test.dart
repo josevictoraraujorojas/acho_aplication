@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:acho_aplication/data/repositories/publicacoes_repository.dart';
 import 'package:acho_aplication/data/services/firestore_publicacoes_service.dart';
+import 'package:acho_aplication/data/services/storage_publicacoes_service.dart';
 import 'package:acho_aplication/domain/models/publicacao.dart';
 import 'package:acho_aplication/ui/core/utils/formatar_data.dart';
 
@@ -36,9 +37,11 @@ class _ServicoPublicacoesTeste extends Fake
       );
 }
 
+class _StoragePublicacoesTeste extends Fake implements StoragePublicacoesService {}
+
 void main() {
   test('Converte dados públicos e descarta publicações inválidas', () async {
-    final repositorio = PublicacoesRepository(_ServicoPublicacoesTeste());
+    final repositorio = PublicacoesRepository(_ServicoPublicacoesTeste(), _StoragePublicacoesTeste());
     final itens = await repositorio.listarRecentes();
     expect(itens, hasLength(1));
     expect(itens.first.titulo, 'Garrafa azul');

@@ -41,8 +41,11 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
       ));
     if (confirmado != true || !mounted) return;
     final sucesso = await vm.alterarStatus(item, novo);
-    if (mounted && !sucesso) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(vm.erro ?? 'Não foi possível atualizar.')));
+    if (mounted && !sucesso) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(vm.erro ?? 'Não foi possível atualizar.')),
+      );
+    }
   }
 
   @override

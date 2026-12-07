@@ -80,6 +80,47 @@ void main() {
     expect(publicacao?.devolvidoEm, instante);
   });
 
+  test('Não exclui publicações devolvidas', () async {
+    final repositorio = PublicacoesRepository(
+      _ServicoPublicacoesTeste(), _StoragePublicacoesTeste());
+    final publicacao = Publicacao(
+      id: 'devolvida',
+      titulo: 'Chaves',
+      descricao: '',
+      local: 'Biblioteca',
+      tipo: TipoPublicacao.achado,
+      criadoEm: DateTime(2026, 12, 5),
+      usuarioId: 'usuario1',
+      nomePublicador: 'Ana',
+      status: 'devolvido',
+    );
+
+    await expectLater(
+      repositorio.excluir(publicacao, 'usuario1'),
+      throwsStateError,
+    );
+  });
+
+  test('Não permite excluir publicações de outra pessoa', () async {
+    final repositorio = PublicacoesRepository(
+      _ServicoPublicacoesTeste(), _StoragePublicacoesTeste());
+    final publicacao = Publicacao(
+      id: 'anuncio',
+      titulo: 'Chaves',
+      descricao: '',
+      local: 'Biblioteca',
+      tipo: TipoPublicacao.achado,
+      criadoEm: DateTime(2026, 12, 5),
+      usuarioId: 'usuario1',
+      nomePublicador: 'Ana',
+    );
+
+    await expectLater(
+      repositorio.excluir(publicacao, 'usuario2'),
+      throwsStateError,
+    );
+  });
+
   test('Formata publicação de hoje e ontem', () {
     final agora = DateTime(2026, 12, 5, 12);
     expect(

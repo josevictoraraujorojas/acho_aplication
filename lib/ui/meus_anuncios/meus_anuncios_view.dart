@@ -117,14 +117,16 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
                             child: Column(children: [
                               CartaoPublicacao(publicacao: item,
                                 aoAbrir: () => _editar(item)),
-                              Row(children: [
+                              Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                children: [
                                 Text(item.status == 'devolvido'
                                     ? item.devolvidoEm == null
                                       ? 'Devolvido'
                                       : 'Devolvido em ${formatarDataPublicacao(item.devolvidoEm!)}'
                                     : 'Ativo',
                                   style: const TextStyle(color: AppTheme.verdePrincipal)),
-                                const Spacer(),
                                 if (item.status == 'ativo') ...[
                                   TextButton(
                                     onPressed: vm.processando ? null : () => _editar(item),

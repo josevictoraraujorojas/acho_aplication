@@ -22,7 +22,7 @@ class MeusAnunciosViewModel extends ChangeNotifier {
   void filtrar(String valor) { filtro = valor; notifyListeners(); }
 
   Future<void> carregar() async {
-    if (carregando) return;
+    if (carregando || processando) return;
     carregando = true; erro = null; notifyListeners();
     try {
       final uid = _autenticacao.usuarioAtual?.uid;

@@ -125,6 +125,11 @@ class PublicacoesRepository {
         publicacao.status == status) {
       throw StateError('Transição de status inválida.');
     }
+    final atual = await buscarPorId(publicacao.id);
+    if (atual == null || atual.usuarioId != usuarioId ||
+        atual.status != publicacao.status) {
+      throw StateError('O status da publicação mudou. Atualize seus anúncios.');
+    }
     await _servico.atualizarStatus(publicacao.id, status);
   }
 

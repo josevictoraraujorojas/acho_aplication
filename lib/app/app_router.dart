@@ -8,6 +8,11 @@ import '../ui/buscar/buscar_viewmodel.dart';
 import '../ui/navegacao/navegacao_principal_view.dart';
 import '../ui/navegacao/navegacao_principal_viewmodel.dart';
 import '../ui/perfil/perfil_viewmodel.dart';
+import '../ui/publicar/publicar_viewmodel.dart';
+import '../ui/meus_anuncios/meus_anuncios_view.dart';
+import '../ui/meus_anuncios/meus_anuncios_viewmodel.dart';
+import '../ui/editar_publicacao/editar_publicacao_view.dart';
+import '../ui/editar_publicacao/editar_publicacao_viewmodel.dart';
 import '../ui/detalhes_objeto/detalhes_objeto_view.dart';
 import '../ui/detalhes_objeto/detalhes_objeto_viewmodel.dart';
 import '../data/repositories/usuario_repository.dart';
@@ -42,6 +47,8 @@ class AppRouter {
   static const String verificarTelefone = '/verificar-telefone';
   static const String contaConfirmada = '/conta-confirmada';
   static const String novaSenha = '/nova-senha';
+  static const String meusAnuncios = '/meus-anuncios';
+  static const String editarPublicacao = '/editar-publicacao';
 
   static Widget _acessoPendente(BuildContext context) {
     final usuario = context.read<AutenticacaoRepository>().usuarioAtual;
@@ -87,6 +94,12 @@ class AppRouter {
         ChangeNotifierProvider<BuscarViewModel>(
           create: (contexto) => BuscarViewModel(
             contexto.read<PublicacoesRepository>(),
+          ),
+        ),
+        ChangeNotifierProvider<PublicarViewModel>(
+          create: (contexto) => PublicarViewModel(
+            contexto.read<PublicacoesRepository>(),
+            contexto.read<AutenticacaoRepository>(),
           ),
         ),
         ChangeNotifierProvider<PerfilViewModel>(
@@ -153,6 +166,30 @@ class AppRouter {
                   : AbaPrincipal.inicio,
             );
           },
+        );
+      case meusAnuncios:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (contexto) => ChangeNotifierProvider(
+            create: (contexto) => MeusAnunciosViewModel(
+              contexto.read<PublicacoesRepository>(),
+              contexto.read<AutenticacaoRepository>(),
+            ),
+            child: const MeusAnunciosView(),
+          ),
+        );
+      case editarPublicacao:
+        final id = settings.arguments;
+        if (id is! String) throw FlutterError('Informe a publicação.');
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (contexto) => ChangeNotifierProvider(
+            create: (contexto) => EditarPublicacaoViewModel(
+              contexto.read<PublicacoesRepository>(),
+              contexto.read<AutenticacaoRepository>(), id,
+            ),
+            child: const EditarPublicacaoView(),
+          ),
         );
       case detalhesObjeto:
         final idPublicacao = settings.arguments;

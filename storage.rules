@@ -12,7 +12,7 @@ service firebase.storage {
         && request.auth.token.email_verified == true
         && request.auth.token.phone_number is string;
       allow create: if autorizado()
-        && arquivo.matches('imagem[.](jpg|jpeg|png|webp)')
+        && arquivo.matches('[0-9]+[.](jpg|jpeg|png|webp)')
         && request.resource.size > 0
         && request.resource.size <= 5 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|png|webp)');

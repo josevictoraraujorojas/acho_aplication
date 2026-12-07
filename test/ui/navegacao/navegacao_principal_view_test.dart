@@ -72,6 +72,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PerfilView), findsOneWidget);
     expect(find.text('Meu perfil'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Sair da conta'),
+      250,
+      scrollable: find.descendant(
+        of: find.byType(PerfilView),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
     expect(find.text('Sair da conta'), findsOneWidget);
     expect(find.byType(BottomNavigationBar), findsOneWidget);
   });
@@ -91,7 +99,14 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.person_outline).last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Sair da conta'));
+    await tester.scrollUntilVisible(
+      find.text('Sair da conta'),
+      250,
+      scrollable: find.descendant(
+        of: find.byType(PerfilView),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
     await tester.tap(find.text('Sair da conta'));
     await tester.pumpAndSettle();
     expect(find.text('Sair da conta?'), findsOneWidget);

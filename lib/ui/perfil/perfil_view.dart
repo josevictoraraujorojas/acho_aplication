@@ -198,9 +198,8 @@ class _PerfilViewState extends State<PerfilView> {
               titulo: 'Minhas publicações',
               descricao: 'Gerenciar anúncios e status',
               icone: Icons.inventory_2_outlined,
-              aoTocar: () => _mostrarMensagem(
-                'Meus anúncios serão desenvolvidos na próxima etapa.',
-              ),
+              aoTocar: () => Navigator.pushNamed(context, AppRouter.meusAnuncios)
+                  .then((_) { if (mounted) context.read<PerfilViewModel>().carregar(); }),
             ),
             const SizedBox(height: 16),
             _OpcaoPerfil(

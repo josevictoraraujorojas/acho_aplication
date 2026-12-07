@@ -57,8 +57,74 @@ service cloud.firestore {
       allow get, list: if request.auth != null
         && request.auth.token.email_verified == true
         && request.auth.token.phone_number is string;
-      // Escrita será definida na implementação de Publicar.
-      allow create, update, delete: if false;
+      function autenticado() {
+        return request.auth != null
+          && request.auth.token.email_verified == true
+          && request.auth.token.phone_number is string;
+      }
+
+      function camposValidos() {
+        return request.resource.data.titulo is string
+          && request.resource.data.titulo.size() > 0
+          && request.resource.data.titulo.size() <= 120
+          && request.resource.data.local is string
+          && request.resource.data.local.size() > 0
+          && request.resource.data.local.size() <= 180
+          && request.resource.data.descricao is string
+          && request.resource.data.descricao.size() <= 1500
+          && request.resource.data.data is timestamp
+          && request.resource.data.data <= request.time
+          && request.resource.data.tipo in ['achado', 'perdido']
+          && request.resource.data.status in ['ativo', 'devolvido'];
+      }
+
+      allow create: if autenticado()
+        && request.resource.data.keys().hasOnly([
+          'usuarioId', 'nomePublicador', 'titulo', 'local', 'descricao',
+          'tipo', 'data', 'imagemUrl', 'imagemCaminho', 'status',
+          'criadoEm', 'atualizadoEm'
+        ])
+        && request.resource.data.keys().hasAll([
+          'usuarioId', 'nomePublicador', 'titulo', 'local', 'descricao',
+          'tipo', 'data', 'imagemUrl', 'imagemCaminho', 'status',
+          'criadoEm', 'atualizadoEm'
+        ])
+        && request.resource.data.usuarioId == request.auth.uid
+        && request.resource.data.nomePublicador is string
+        && request.resource.data.nomePublicador.size() <= 120
+        && request.resource.data.imagemUrl is string
+        && request.resource.data.imagemUrl.size() > 0
+        && request.resource.data.imagemCaminho is string
+        && request.resource.data.imagemCaminho.matches(
+          'publicacoes/' + request.auth.uid + '/' + publicacaoId
+          + '/[0-9]+[.](jpg|jpeg|png|webp)'
+        )
+        && request.resource.data.status == 'ativo'
+        && request.resource.data.criadoEm == request.time
+        && request.resource.data.atualizadoEm == request.time
+        && camposValidos();
+
+      allow update: if autenticado()
+        && resource.data.usuarioId == request.auth.uid
+        && request.resource.data.usuarioId == resource.data.usuarioId
+        && request.resource.data.criadoEm == resource.data.criadoEm
+        && request.resource.data.tipo == resource.data.tipo
+        && request.resource.data.nomePublicador == resource.data.nomePublicador
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'titulo', 'local', 'descricao', 'data',
+          'imagemUrl', 'imagemCaminho', 'status', 'atualizadoEm'
+        ])
+        && request.resource.data.atualizadoEm == request.time
+        && request.resource.data.imagemUrl is string
+        && request.resource.data.imagemUrl.size() > 0
+        && request.resource.data.imagemCaminho is string
+        && request.resource.data.imagemCaminho.matches(
+          'publicacoes/' + request.auth.uid + '/' + publicacaoId
+          + '/[0-9]+[.](jpg|jpeg|png|webp)'
+        )
+        && camposValidos();
+
+      allow delete: if false;
     }
   }
 }

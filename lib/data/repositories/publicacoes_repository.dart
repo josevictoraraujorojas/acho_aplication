@@ -1,26 +1,126 @@
+import 'dart:typed_data';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/models/publicacao.dart';
 import '../services/firestore_publicacoes_service.dart';
+import '../services/storage_publicacoes_service.dart';
 
-/// Fonte de dados das publicações abertas à comunidade.
 class PublicacoesRepository {
-  PublicacoesRepository(this._servico);
+  PublicacoesRepository(this._servico, this._storage);
   final FirestorePublicacoesService _servico;
+  final StoragePublicacoesService _storage;
 
-  Future<List<Publicacao>> listarRecentes({int limite = 40}) async {
-    final dados = await _servico.listarRecentes(limite: limite);
-    final publicacoes = <Publicacao>[];
-    for (final documento in dados) {
-      final publicacao = _converter(documento);
-      if (publicacao != null) publicacoes.add(publicacao);
-    }
-    return publicacoes;
-  }
+  Future<List<Publicacao>> listarRecentes({int limite = 40}) async =>
+      (await _servico.listarRecentes(limite: limite))
+          .map(_converter).whereType<Publicacao>().toList();
+
+  Future<List<Publicacao>> listarDoUsuario(String usuarioId) async =>
+      (await _servico.listarDoUsuario(usuarioId))
+          .map(_converter).whereType<Publicacao>().toList();
 
   Future<int> contarDoUsuario(String usuarioId) =>
       _servico.contarDoUsuario(usuarioId);
 
   Future<Publicacao?> buscarPorId(String id) async =>
       _converter(await _servico.buscarPorId(id));
+
+  Future<void> criar({
+    required String usuarioId,
+    required String nomePublicador,
+    required String titulo,
+    required String local,
+    required String descricao,
+    required TipoPublicacao tipo,
+    required DateTime data,
+    required Uint8List imagem,
+    required String extensao,
+  }) async {
+    _validar(titulo, local, descricao, data);
+    final id = _servico.novoId();
+    final foto = await _storage.enviar(
+      usuarioId: usuarioId, publicacaoId: id,
+      extensao: extensao, imagem: imagem);
+    try {
+      await _servico.criar(id, {
+        'usuarioId': usuarioId,
+        'nomePublicador': nomePublicador,
+        'titulo': titulo,
+        'local': local,
+        'descricao': descricao,
+        'tipo': tipo.name,
+        'data': Timestamp.fromDate(data),
+        'imagemUrl': foto.url,
+        'imagemCaminho': foto.caminho,
+        'status': 'ativo',
+      });
+    } catch (_) {
+      try { await _storage.excluir(foto.caminho); } catch (_) {}
+      rethrow;
+    }
+  }
+
+  Future<void> editar({
+    required Publicacao publicacao,
+    required String usuarioId,
+    required String titulo,
+    required String local,
+    required String descricao,
+    required DateTime data,
+    Uint8List? novaImagem,
+    String? extensao,
+  }) async {
+    if (publicacao.usuarioId != usuarioId) {
+      throw StateError('Você só pode editar suas publicações.');
+    }
+    _validar(titulo, local, descricao, data);
+    final campos = <String, dynamic>{
+      'titulo': titulo,
+      'local': local,
+      'descricao': descricao,
+      'data': Timestamp.fromDate(data),
+    };
+    String? novoCaminho;
+    if (novaImagem != null) {
+      if (extensao == null) throw StateError('Formato de imagem inválido.');
+      final foto = await _storage.enviar(
+        usuarioId: usuarioId, publicacaoId: publicacao.id,
+        extensao: extensao, imagem: novaImagem);
+      campos['imagemUrl'] = foto.url;
+      campos['imagemCaminho'] = foto.caminho;
+      novoCaminho = foto.caminho;
+    }
+    try {
+      await _servico.atualizar(publicacao.id, campos);
+    } catch (_) {
+      if (novoCaminho != null) {
+        try { await _storage.excluir(novoCaminho); } catch (_) {}
+      }
+      rethrow;
+    }
+    if (novoCaminho != null && publicacao.imagemCaminho != null) {
+      try { await _storage.excluir(publicacao.imagemCaminho!); } catch (_) {}
+    }
+  }
+
+  Future<void> atualizarStatus(Publicacao publicacao, String usuarioId,
+      String status) async {
+    if (publicacao.usuarioId != usuarioId) {
+      throw StateError('Você só pode alterar suas publicações.');
+    }
+    if (!{'ativo', 'devolvido'}.contains(status)) {
+      throw StateError('Status inválido.');
+    }
+    await _servico.atualizar(publicacao.id, {'status': status});
+  }
+
+  void _validar(String titulo, String local, String descricao, DateTime data) {
+    if (titulo.isEmpty || titulo.length > 120 ||
+        local.isEmpty || local.length > 180 || descricao.length > 1500) {
+      throw StateError('Preencha os campos com tamanhos válidos.');
+    }
+    if (data.isAfter(DateTime.now().add(const Duration(days: 1)))) {
+      throw StateError('A data não pode ser futura.');
+    }
+  }
 
   Publicacao? _converter(Map<String, dynamic>? dados) {
     if (dados == null) return null;
@@ -29,16 +129,11 @@ class PublicacoesRepository {
     final local = dados['local'];
     final criadoEm = dados['criadoEm'];
     final tipo = dados['tipo'];
-
-    // Dados incompletos não devem aparecer como uma publicação fictícia.
     if (id is! String || titulo is! String || local is! String ||
         criadoEm is! DateTime || (tipo != 'achado' && tipo != 'perdido') ||
-        titulo.trim().isEmpty) {
-      return null;
-    }
+        titulo.trim().isEmpty) return null;
     return Publicacao(
-      id: id,
-      titulo: titulo.trim(),
+      id: id, titulo: titulo.trim(),
       descricao: (dados['descricao'] as String?)?.trim() ?? '',
       local: local.trim(),
       tipo: tipo == 'achado' ? TipoPublicacao.achado : TipoPublicacao.perdido,
@@ -46,6 +141,9 @@ class PublicacoesRepository {
       usuarioId: (dados['usuarioId'] as String?) ?? '',
       nomePublicador: (dados['nomePublicador'] as String?)?.trim() ?? 'Membro da comunidade',
       imagemUrl: (dados['imagemUrl'] as String?)?.trim(),
+      imagemCaminho: (dados['imagemCaminho'] as String?)?.trim(),
+      data: dados['data'] is DateTime ? dados['data'] as DateTime : null,
+      status: dados['status'] == 'devolvido' ? 'devolvido' : 'ativo',
     );
   }
 }

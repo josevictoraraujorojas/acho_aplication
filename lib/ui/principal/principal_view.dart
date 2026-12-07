@@ -25,7 +25,7 @@ class _PrincipalViewState extends State<PrincipalView> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<PrincipalViewModel>().carregar();
+      if (mounted) context.read<PrincipalViewModel>().iniciar();
     });
   }
 

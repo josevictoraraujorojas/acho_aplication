@@ -16,6 +16,14 @@ class FirestorePublicacoesService {
   Future<void> atualizar(String id, Map<String, dynamic> dados) =>
       _colecao.doc(id).update({...dados, 'atualizadoEm': FieldValue.serverTimestamp()});
 
+  Stream<List<Map<String, dynamic>>> observarRecentes({int limite = 40}) {
+    return _colecao
+        .orderBy('criadoEm', descending: true)
+        .limit(limite)
+        .snapshots()
+        .map((resultado) => resultado.docs.map(_dados).toList());
+  }
+
   Future<List<Map<String, dynamic>>> listarRecentes({int limite = 40}) async {
     final resultado = await _colecao.orderBy('criadoEm', descending: true)
         .limit(limite).get();

@@ -21,6 +21,13 @@ class _PerfilViewState extends State<PerfilView> {
     });
   }
 
+  Future<void> _abrirMeusAnuncios() async {
+    final viewModel = context.read<PerfilViewModel>();
+    await Navigator.pushNamed(context, AppRouter.meusAnuncios);
+    if (!mounted) return;
+    await viewModel.carregar();
+  }
+
   void _mostrarMensagem(String texto) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
   }
@@ -198,8 +205,7 @@ class _PerfilViewState extends State<PerfilView> {
               titulo: 'Minhas publicações',
               descricao: 'Gerenciar anúncios e status',
               icone: Icons.inventory_2_outlined,
-              aoTocar: () => Navigator.pushNamed(context, AppRouter.meusAnuncios)
-                  .then((_) { if (mounted) context.read<PerfilViewModel>().carregar(); }),
+              aoTocar: _abrirMeusAnuncios,
             ),
             const SizedBox(height: 16),
             _OpcaoPerfil(

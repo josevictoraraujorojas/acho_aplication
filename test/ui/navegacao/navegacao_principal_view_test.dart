@@ -44,6 +44,10 @@ class _PublicacoesTeste extends Fake implements PublicacoesRepository {
 
   @override
   Future<int> contarDoUsuario(String usuarioId) async => 0;
+
+  @override
+  Stream<List<Publicacao>> observarRecentes({int limite = 40}) =>
+      Stream.value(<Publicacao>[]);
 }
 
 void main() {

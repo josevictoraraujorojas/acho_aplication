@@ -96,7 +96,7 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
         Padding(padding: const EdgeInsets.all(20),
           child: FilledButton.icon(
             onPressed: () => Navigator.pushNamedAndRemoveUntil(
-              context, AppRouter.principal, (_) => false),
+              context, AppRouter.publicar, (_) => false),
             icon: const Icon(Icons.add),
             label: const Text('Nova publicação'),
           )),

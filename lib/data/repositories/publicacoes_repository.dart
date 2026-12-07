@@ -9,6 +9,11 @@ class PublicacoesRepository {
   final FirestorePublicacoesService _servico;
   final StoragePublicacoesService _storage;
 
+  Stream<List<Publicacao>> observarRecentes({int limite = 40}) =>
+      _servico.observarRecentes(limite: limite).map(
+        (documentos) => documentos.map(_converter).whereType<Publicacao>().toList(),
+      );
+
   Future<List<Publicacao>> listarRecentes({int limite = 40}) async =>
       (await _servico.listarRecentes(limite: limite))
           .map(_converter).whereType<Publicacao>().toList();

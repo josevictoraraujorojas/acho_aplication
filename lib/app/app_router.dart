@@ -48,6 +48,7 @@ class AppRouter {
   static const String contaConfirmada = '/conta-confirmada';
   static const String novaSenha = '/nova-senha';
   static const String meusAnuncios = '/meus-anuncios';
+  static const String publicar = '/publicar';
   static const String editarPublicacao = '/editar-publicacao';
 
   static Widget _acessoPendente(BuildContext context) {
@@ -151,6 +152,7 @@ class AppRouter {
         );
       case principal:
       case buscar:
+      case publicar:
         return MaterialPageRoute(
           settings: settings,
           builder: (context) {
@@ -163,7 +165,9 @@ class AppRouter {
               context,
               abaInicial: settings.name == buscar
                   ? AbaPrincipal.buscar
-                  : AbaPrincipal.inicio,
+                  : settings.name == publicar
+                      ? AbaPrincipal.publicar
+                      : AbaPrincipal.inicio,
             );
           },
         );

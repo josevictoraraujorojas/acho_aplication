@@ -4,7 +4,6 @@ import '../../domain/models/publicacao.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/campo_acho.dart';
 import '../navegacao/navegacao_principal_viewmodel.dart';
-import '../principal/principal_viewmodel.dart';
 import 'publicar_viewmodel.dart';
 
 class PublicarView extends StatefulWidget {
@@ -42,7 +41,6 @@ class _PublicarViewState extends State<PublicarView> {
     _titulo.clear();
     _local.clear();
     _descricao.clear();
-    context.read<PrincipalViewModel>().carregar();
     context.read<NavegacaoPrincipalViewModel>().selecionarAba(AbaPrincipal.inicio);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Publicação criada com sucesso!')),

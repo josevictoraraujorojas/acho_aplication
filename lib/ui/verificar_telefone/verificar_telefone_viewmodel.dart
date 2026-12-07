@@ -87,10 +87,8 @@ class VerificarTelefoneViewModel extends ChangeNotifier {
             _telefoneVinculado = true;
             await _finalizarPerfilConfirmado();
           } catch (falha) {
-            _erro =
-                'O número foi confirmado, mas não foi possível '
-                    'concluir o perfil: ' +
-                mensagemErro(falha);
+            _erro = 'O número foi confirmado, mas não foi possível '
+                'concluir o perfil: ${mensagemErro(falha)}';
           } finally {
             _carregando = false;
             notifyListeners();
@@ -134,8 +132,7 @@ class VerificarTelefoneViewModel extends ChangeNotifier {
       }
       _erro = _telefoneVinculado
           ? 'Telefone confirmado, mas não foi possível concluir '
-                    'o perfil: ' +
-                mensagemErro(falha)
+                'o perfil: ${mensagemErro(falha)}'
           : mensagemErro(falha);
     } finally {
       _carregando = false;
@@ -152,10 +149,8 @@ class VerificarTelefoneViewModel extends ChangeNotifier {
     try {
       await _finalizarPerfilConfirmado();
     } catch (falha) {
-      _erro =
-          'Não foi possível salvar seu perfil: ' +
-          mensagemErro(falha) +
-          ' Tente novamente.';
+      _erro = 'Não foi possível salvar seu perfil: '
+          '${mensagemErro(falha)} Tente novamente.';
     } finally {
       _carregando = false;
       notifyListeners();

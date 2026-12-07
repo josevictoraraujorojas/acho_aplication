@@ -20,6 +20,7 @@ class _ServicoPublicacoesTeste extends Fake
           'usuarioId': 'usuario1',
           'nomePublicador': 'Ana',
           'imagemUrl': null,
+          'status': 'ativo',
         },
         {
           'id': 'incompleto',
@@ -39,6 +40,26 @@ class _ServicoPublicacoesTeste extends Fake
 
 class _StoragePublicacoesTeste extends Fake implements StoragePublicacoesService {}
 
+class _ServicoPublicacoesDevolvidasTeste extends Fake
+    implements FirestorePublicacoesService {
+  _ServicoPublicacoesDevolvidasTeste(this.instante);
+  final DateTime instante;
+
+  @override
+  Future<Map<String, dynamic>?> buscarPorId(String id) async => {
+    'id': id,
+    'titulo': 'Chaves',
+    'descricao': '',
+    'local': 'Biblioteca',
+    'tipo': 'achado',
+    'criadoEm': DateTime(2026, 12, 5),
+    'usuarioId': 'usuario1',
+    'nomePublicador': 'Ana',
+    'status': 'devolvido',
+    'devolvidoEm': instante,
+  };
+}
+
 void main() {
   test('Converte dados públicos e descarta publicações inválidas', () async {
     final repositorio = PublicacoesRepository(_ServicoPublicacoesTeste(), _StoragePublicacoesTeste());
@@ -47,6 +68,16 @@ void main() {
     expect(itens.first.titulo, 'Garrafa azul');
     expect(itens.first.tipo, TipoPublicacao.achado);
     expect(itens.first.nomePublicador, 'Ana');
+  });
+
+  test('Registra o instante em que a publicação foi devolvida', () async {
+    final instante = DateTime(2026, 12, 7, 14, 30);
+    final servico = _ServicoPublicacoesDevolvidasTeste(instante);
+    final repositorio = PublicacoesRepository(
+      servico, _StoragePublicacoesTeste());
+    final publicacao = await repositorio.buscarPorId('devolvida');
+    expect(publicacao?.status, 'devolvido');
+    expect(publicacao?.devolvidoEm, instante);
   });
 
   test('Formata publicação de hoje e ontem', () {

@@ -20,7 +20,7 @@ class _BuscarViewState extends State<BuscarView> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<BuscarViewModel>().carregar();
+      if (mounted) context.read<BuscarViewModel>().iniciar();
     });
   }
 
@@ -160,7 +160,7 @@ class _BuscarViewState extends State<BuscarView> {
                 const Padding(
                   padding: EdgeInsets.only(top: 10),
                   child: Text(
-                    'A busca considera as publicações recentes carregadas.',
+                    'Resultados atualizados automaticamente.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 11, color: AppTheme.textoSecundario,

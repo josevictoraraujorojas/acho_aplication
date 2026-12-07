@@ -10,6 +10,8 @@ class MeusAnunciosViewModel extends ChangeNotifier {
   final AutenticacaoRepository _autenticacao;
   List<Publicacao> anuncios = [];
   bool carregando = false;
+  bool processando = false;
+  String? aviso;
   String? erro;
   String filtro = 'todos';
 
@@ -32,16 +34,45 @@ class MeusAnunciosViewModel extends ChangeNotifier {
   }
 
   Future<bool> alterarStatus(Publicacao item, String status) async {
+    if (processando) return false;
+    processando = true;
+    erro = null;
+    aviso = null;
+    notifyListeners();
     try {
       final uid = _autenticacao.usuarioAtual?.uid;
       if (uid == null) throw StateError('Entre na sua conta.');
       await _repositorio.atualizarStatus(item, uid, status);
-      await carregar();
+      anuncios = await _repositorio.listarDoUsuario(uid);
       return true;
     } catch (falha) {
       erro = falha is StateError ? falha.message : mensagemErro(falha);
       notifyListeners();
       return false;
+    } finally {
+      processando = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> excluir(Publicacao item) async {
+    if (processando) return false;
+    processando = true;
+    erro = null;
+    aviso = null;
+    notifyListeners();
+    try {
+      final uid = _autenticacao.usuarioAtual?.uid;
+      if (uid == null) throw StateError('Entre na sua conta.');
+      aviso = await _repositorio.excluir(item, uid);
+      anuncios = await _repositorio.listarDoUsuario(uid);
+      return true;
+    } catch (falha) {
+      erro = falha is StateError ? falha.message : mensagemErro(falha);
+      return false;
+    } finally {
+      processando = false;
+      notifyListeners();
     }
   }
 }

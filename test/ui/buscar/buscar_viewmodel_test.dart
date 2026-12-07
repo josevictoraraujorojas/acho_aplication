@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:acho_aplication/data/repositories/publicacoes_repository.dart';
@@ -8,6 +10,10 @@ class _PublicacoesTeste extends Fake implements PublicacoesRepository {
   _PublicacoesTeste(this.publicacoes);
 
   final List<Publicacao> publicacoes;
+  final controlador = StreamController<List<Publicacao>>.broadcast();
+
+  @override
+  Stream<List<Publicacao>> observarRecentes({int limite = 40}) => controlador.stream;
 
   @override
   Future<List<Publicacao>> listarRecentes({int limite = 40}) async =>
@@ -37,6 +43,39 @@ void main() {
       nomePublicador: 'Bruno',
     ),
   ];
+
+  test('Recebe mudanças ao vivo e retira devolvidos dos resultados', () async {
+    final repositorio = _PublicacoesTeste(publicacoes);
+    final viewModel = BuscarViewModel(repositorio);
+    viewModel.iniciar();
+
+    repositorio.controlador.add(publicacoes);
+    await Future<void>.delayed(Duration.zero);
+    expect(viewModel.resultados, hasLength(2));
+
+    repositorio.controlador.add([
+      publicacoes.first,
+      Publicacao(
+        id: 'mochila',
+        titulo: 'Mochila verde',
+        descricao: 'Mochila perdida',
+        local: 'Pátio principal',
+        tipo: TipoPublicacao.perdido,
+        criadoEm: DateTime(2026, 12, 2),
+        usuarioId: 'u2',
+        nomePublicador: 'Bruno',
+        status: 'devolvido',
+      ),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+    expect(viewModel.resultados.map((item) => item.id), ['garrafa']);
+
+    repositorio.controlador.add(publicacoes);
+    await Future<void>.delayed(Duration.zero);
+    expect(viewModel.resultados, hasLength(2));
+    viewModel.dispose();
+    await repositorio.controlador.close();
+  });
 
   test('Carrega publicações e filtra por nome e local', () async {
     final viewModel = BuscarViewModel(_PublicacoesTeste(publicacoes));

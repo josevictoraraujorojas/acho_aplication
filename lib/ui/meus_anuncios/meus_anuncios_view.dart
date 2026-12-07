@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../app/app_router.dart';
 import '../../domain/models/publicacao.dart';
 import '../core/theme/app_theme.dart';
+import '../core/utils/formatar_data.dart';
 import '../core/widgets/cartao_publicacao.dart';
 import 'meus_anuncios_viewmodel.dart';
 
@@ -22,12 +23,14 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
   }
 
   Future<void> _editar(Publicacao item) async {
+    if (item.status != 'ativo') return;
     await Navigator.pushNamed(context, AppRouter.editarPublicacao, arguments: item.id);
     if (mounted) context.read<MeusAnunciosViewModel>().carregar();
   }
 
   Future<void> _mudarStatus(Publicacao item) async {
     final vm = context.read<MeusAnunciosViewModel>();
+    if (vm.processando) return;
     final novo = item.status == 'ativo' ? 'devolvido' : 'ativo';
     final confirmado = await showDialog<bool>(context: context,
       builder: (contexto) => AlertDialog(
@@ -41,11 +44,42 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
       ));
     if (confirmado != true || !mounted) return;
     final sucesso = await vm.alterarStatus(item, novo);
+    if (mounted && sucesso) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(novo == 'devolvido' ? 'Objeto devolvido.' : 'Anúncio reativado.')));
+    }
     if (mounted && !sucesso) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(vm.erro ?? 'Não foi possível atualizar.')),
       );
     }
+  }
+
+  Future<void> _excluir(Publicacao item) async {
+    final vm = context.read<MeusAnunciosViewModel>();
+    if (vm.processando || item.status != 'ativo') return;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        title: const Text('Excluir publicação?'),
+        content: const Text(
+          'A publicação será removida definitivamente. Esta ação não pode ser desfeita.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(contexto, false),
+            child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(contexto, true),
+            child: const Text('Excluir')),
+        ],
+      ),
+    );
+    if (confirmado != true || !mounted) return;
+    final sucesso = await vm.excluir(item);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(sucesso ? (vm.aviso ?? 'Publicação excluída.')
+        : (vm.erro ?? 'Não foi possível excluir a publicação.')),
+    ));
   }
 
   @override
@@ -67,6 +101,7 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
                   onSelected: (_) => vm.filtrar(opcao.$1)),
             ]),
           ])),
+        if (vm.processando) const LinearProgressIndicator(),
         Expanded(child: vm.carregando && vm.anuncios.isEmpty
             ? const Center(child: CircularProgressIndicator())
             : vm.erro != null && vm.anuncios.isEmpty
@@ -84,12 +119,22 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
                                 aoAbrir: () => _editar(item)),
                               Row(children: [
                                 Text(item.status == 'devolvido'
-                                    ? 'Devolvido' : 'Ativo',
+                                    ? item.devolvidoEm == null
+                                      ? 'Devolvido'
+                                      : 'Devolvido em ${formatarDataPublicacao(item.devolvidoEm!)}'
+                                    : 'Ativo',
                                   style: const TextStyle(color: AppTheme.verdePrincipal)),
                                 const Spacer(),
-                                TextButton(onPressed: () => _editar(item),
-                                  child: const Text('Editar')),
-                                TextButton(onPressed: () => _mudarStatus(item),
+                                if (item.status == 'ativo') ...[
+                                  TextButton(
+                                    onPressed: vm.processando ? null : () => _editar(item),
+                                    child: const Text('Editar')),
+                                  TextButton(
+                                    onPressed: vm.processando ? null : () => _excluir(item),
+                                    child: const Text('Excluir',
+                                      style: TextStyle(color: Color(0xFFAE3434)))),
+                                ],
+                                TextButton(onPressed: vm.processando ? null : () => _mudarStatus(item),
                                   child: Text(item.status == 'ativo'
                                       ? 'Marcar devolvido' : 'Reativar')),
                               ]),

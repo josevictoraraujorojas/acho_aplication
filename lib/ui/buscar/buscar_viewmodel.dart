@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../data/repositories/publicacoes_repository.dart';
@@ -15,6 +16,7 @@ class BuscarViewModel extends ChangeNotifier {
   FiltroPublicacoes _filtro = FiltroPublicacoes.todos;
   String? _erro;
   bool _carregando = false;
+  StreamSubscription<List<Publicacao>>? _assinatura;
 
   bool get carregando => _carregando;
   String? get erro => _erro;
@@ -25,6 +27,7 @@ class BuscarViewModel extends ChangeNotifier {
     final termo = _pesquisa.trim().toLowerCase();
     return List.unmodifiable(
       _publicacoes.where((publicacao) {
+        if (publicacao.status != 'ativo') return false;
         final correspondeTipo = switch (_filtro) {
           FiltroPublicacoes.todos => true,
           FiltroPublicacoes.achados => publicacao.tipo == TipoPublicacao.achado,
@@ -50,6 +53,32 @@ class BuscarViewModel extends ChangeNotifier {
     if (_filtro == filtro) return;
     _filtro = filtro;
     notifyListeners();
+  }
+
+  void iniciar() {
+    if (_assinatura != null) return;
+    _carregando = true;
+    _erro = null;
+    notifyListeners();
+    _assinatura = _repositorio.observarRecentes(limite: 40).listen(
+      (publicacoes) {
+        _publicacoes = publicacoes;
+        _carregando = false;
+        _erro = null;
+        notifyListeners();
+      },
+      onError: (Object falha) {
+        _carregando = false;
+        _erro = mensagemErro(falha);
+        notifyListeners();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _assinatura?.cancel();
+    super.dispose();
   }
 
   Future<void> carregar() async {

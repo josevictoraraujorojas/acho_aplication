@@ -20,11 +20,14 @@ class EditarPublicacaoViewModel extends ChangeNotifier {
   DateTime data = DateTime.now();
 
   Future<void> carregar() async {
-    carregando = true; erro = null; notifyListeners();
+    carregando = true; erro = null; publicacao = null; notifyListeners();
     try {
       final item = await _repositorio.buscarPorId(_id);
       if (item == null || item.usuarioId != _autenticacao.usuarioAtual?.uid) {
         throw StateError('Publicação indisponível para edição.');
+      }
+      if (item.status != 'ativo') {
+        throw StateError('Reative a publicação antes de editar.');
       }
       publicacao = item;
       data = item.data ?? item.criadoEm;
@@ -60,7 +63,11 @@ class EditarPublicacaoViewModel extends ChangeNotifier {
   }
 
   Future<bool> salvar(String titulo, String local, String descricao) async {
-    if (salvando || publicacao == null) return false;
+    if (salvando || publicacao == null || publicacao!.status != 'ativo') {
+      erro = 'Reative a publicação antes de editar.';
+      notifyListeners();
+      return false;
+    }
     salvando = true; erro = null; notifyListeners();
     try {
       final uid = _autenticacao.usuarioAtual?.uid;

@@ -80,7 +80,9 @@ class PublicacoesRepository {
     };
     String? novoCaminho;
     if (novaImagem != null) {
-      if (extensao == null) throw StateError('Formato de imagem inválido.');
+      if (extensao == null) {
+        throw StateError('Formato de imagem inválido.');
+      }
       final foto = await _storage.enviar(
         usuarioId: usuarioId, publicacaoId: publicacao.id,
         extensao: extensao, imagem: novaImagem);

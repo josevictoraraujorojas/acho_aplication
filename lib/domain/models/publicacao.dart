@@ -1,5 +1,3 @@
-/// Dados que podem ser apresentados publicamente na comunidade Achô.
-/// Não contém e-mail, telefone nem informações privadas do perfil.
 enum TipoPublicacao { achado, perdido }
 
 class Publicacao {
@@ -13,6 +11,9 @@ class Publicacao {
     required this.usuarioId,
     required this.nomePublicador,
     this.imagemUrl,
+    this.imagemCaminho,
+    this.data,
+    this.status = 'ativo',
   });
 
   final String id;
@@ -24,6 +25,9 @@ class Publicacao {
   final String usuarioId;
   final String nomePublicador;
   final String? imagemUrl;
+  final String? imagemCaminho;
+  final DateTime? data;
+  final String status;
 
   bool get foiAchado => tipo == TipoPublicacao.achado;
   String get rotuloTipo => foiAchado ? 'Encontrado' : 'Perdido';

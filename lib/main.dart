@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +11,7 @@ import 'data/repositories/publicacoes_repository.dart';
 import 'data/repositories/usuario_repository.dart';
 import 'data/services/firebase_auth_service.dart';
 import 'data/services/firestore_publicacoes_service.dart';
+import 'data/services/storage_publicacoes_service.dart';
 import 'data/services/firestore_usuario_service.dart';
 import 'firebase_options.dart';
 
@@ -31,6 +33,9 @@ Future<void> main() async {
         Provider<FirestorePublicacoesService>(
           create: (_) => FirestorePublicacoesService(FirebaseFirestore.instance),
         ),
+        Provider<StoragePublicacoesService>(
+          create: (_) => StoragePublicacoesService(FirebaseStorage.instance),
+        ),
         Provider<AutenticacaoRepository>(
           create: (context) => AutenticacaoRepository(
             context.read<FirebaseAuthService>(),
@@ -44,6 +49,7 @@ Future<void> main() async {
         Provider<PublicacoesRepository>(
           create: (context) => PublicacoesRepository(
             context.read<FirestorePublicacoesService>(),
+            context.read<StoragePublicacoesService>(),
           ),
         ),
       ],

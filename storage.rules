@@ -1,0 +1,23 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /publicacoes/{usuarioId}/{publicacaoId}/{arquivo} {
+      function autorizado() {
+        return request.auth != null
+          && request.auth.uid == usuarioId
+          && request.auth.token.email_verified == true
+          && request.auth.token.phone_number is string;
+      }
+      allow read: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.phone_number is string;
+      allow create: if autorizado()
+        && arquivo.matches('imagem[.](jpg|jpeg|png|webp)')
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow delete: if autorizado();
+      allow update: if false;
+    }
+  }
+}

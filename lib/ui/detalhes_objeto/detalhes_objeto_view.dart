@@ -66,12 +66,12 @@ class _DetalhesObjetoViewState extends State<DetalhesObjetoView> {
                     ? const Center(
                         child: Text('Publicação não encontrada.'),
                       )
-                    : _conteudo(context, publicacao),
+                    : _conteudo(context, publicacao, viewModel.podeSolicitarDevolucao),
       ),
     );
   }
 
-  Widget _conteudo(BuildContext context, Publicacao publicacao) =>
+  Widget _conteudo(BuildContext context, Publicacao publicacao, bool podeSolicitarDevolucao) =>
       ListView(
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 35),
         children: [
@@ -209,7 +209,7 @@ class _DetalhesObjetoViewState extends State<DetalhesObjetoView> {
             ],
           ),
           const SizedBox(height: 35),
-          if (publicacao.foiAchado)
+          if (podeSolicitarDevolucao)
             FilledButton(
               onPressed: _solicitarDevolucao,
               child: const Text('Solicitar devolução'),

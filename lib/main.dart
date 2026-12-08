@@ -7,9 +7,11 @@ import 'package:provider/provider.dart';
 
 import 'app/app.dart';
 import 'data/repositories/autenticacao_repository.dart';
+import 'data/repositories/devolucoes_repository.dart';
 import 'data/repositories/publicacoes_repository.dart';
 import 'data/repositories/usuario_repository.dart';
 import 'data/services/firebase_auth_service.dart';
+import 'data/services/firestore_devolucoes_service.dart';
 import 'data/services/firestore_publicacoes_service.dart';
 import 'data/services/storage_publicacoes_service.dart';
 import 'data/services/firestore_usuario_service.dart';
@@ -26,6 +28,14 @@ Future<void> main() async {
       providers: [
         Provider<FirebaseAuthService>(
           create: (_) => FirebaseAuthService(FirebaseAuth.instance),
+        ),
+        Provider<FirestoreDevolucoesService>(
+          create: (_) => FirestoreDevolucoesService(FirebaseFirestore.instance),
+        ),
+        Provider<DevolucoesRepository>(
+          create: (context) => DevolucoesRepository(
+            context.read<FirestoreDevolucoesService>(),
+          ),
         ),
         Provider<FirestoreUsuarioService>(
           create: (_) => FirestoreUsuarioService(FirebaseFirestore.instance),

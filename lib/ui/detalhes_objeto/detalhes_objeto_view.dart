@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/app_router.dart';
 import '../../domain/models/publicacao.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatar_data.dart';
@@ -23,11 +24,15 @@ class _DetalhesObjetoViewState extends State<DetalhesObjetoView> {
     });
   }
 
-  void _solicitarDevolucao() => ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('O fluxo de devolução será desenvolvido na próxima etapa.'),
-        ),
-      );
+  Future<void> _solicitarDevolucao(Publicacao publicacao) async {
+    final enviado = await Navigator.pushNamed<bool>(
+      context, AppRouter.solicitarDevolucao, arguments: publicacao,
+    );
+    if (!mounted || enviado != true) return;
+    Navigator.pushNamedAndRemoveUntil(
+      context, AppRouter.solicitacoes, (_) => false, arguments: false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -209,9 +214,12 @@ class _DetalhesObjetoViewState extends State<DetalhesObjetoView> {
             ],
           ),
           const SizedBox(height: 35),
-          if (podeSolicitarDevolucao)
+          if (publicacao.emDevolucao)
+            const Text('Este objeto possui uma devolução em andamento.',
+                style: TextStyle(color: AppTheme.verdePrincipal))
+          else if (podeSolicitarDevolucao)
             FilledButton(
-              onPressed: _solicitarDevolucao,
+              onPressed: () => _solicitarDevolucao(publicacao),
               child: const Text('Solicitar devolução'),
             ),
         ],

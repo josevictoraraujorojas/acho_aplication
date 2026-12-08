@@ -26,6 +26,9 @@ class EditarPublicacaoViewModel extends ChangeNotifier {
       if (item == null || item.usuarioId != _autenticacao.usuarioAtual?.uid) {
         throw StateError('Publicação indisponível para edição.');
       }
+      if (item.emDevolucao) {
+        throw StateError('Encerre a devolução em andamento antes de editar.');
+      }
       if (item.status != 'ativo') {
         throw StateError('Reative a publicação antes de editar.');
       }

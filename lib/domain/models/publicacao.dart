@@ -15,6 +15,7 @@ class Publicacao {
     this.data,
     this.devolvidoEm,
     this.status = 'ativo',
+    this.solicitacaoAprovadaId,
   });
 
   final String id;
@@ -30,6 +31,9 @@ class Publicacao {
   final DateTime? data;
   final DateTime? devolvidoEm;
   final String status;
+  final String? solicitacaoAprovadaId;
+
+  bool get emDevolucao => solicitacaoAprovadaId != null;
 
   bool get foiAchado => tipo == TipoPublicacao.achado;
   String get rotuloTipo => foiAchado ? 'Encontrado' : 'Perdido';

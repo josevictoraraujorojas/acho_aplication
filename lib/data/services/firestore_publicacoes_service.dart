@@ -22,6 +22,7 @@ class FirestorePublicacoesService {
   Future<void> atualizarStatus(String id, String status) {
     final campos = <String, dynamic>{
       'status': status,
+      if (status == 'ativo') 'cicloDevolucao': FieldValue.increment(1),
       'atualizadoEm': FieldValue.serverTimestamp(),
       'devolvidoEm': status == 'devolvido'
           ? FieldValue.serverTimestamp()

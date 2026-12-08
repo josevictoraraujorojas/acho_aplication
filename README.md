@@ -105,8 +105,7 @@ Nunca inclua senha, e-mail, telefone nem informações privadas do usuário em
 - **Detalhes:** consulta o documento por ID e mostra os campos públicos.
 - **Barra inferior:** Início, Buscar e Perfil funcionam no contêiner compartilhado;
   Publicar e Avisos têm telas próprias de estado pendente.
-- **Solicitar devolução:** o botão está presente no detalhe dos achados, mas
-  a solicitação será implementada junto às regras de devolução e autorização.
+- **Solicitar devolução:** o botão inicia o fluxo de envio, aprovação e entrega de um objeto encontrado.
 
 O arquivo `firestore.rules` recebeu regras de **somente leitura** para
 `publicacoes`, restrita a contas autenticadas com e-mail e telefone verificados.
@@ -171,5 +170,34 @@ Antes de puxar o GitHub, salve quaisquer alterações locais. `flutter pub get` 
 - Conectar deep links de redefinição de senha à `/nova-senha`.
 - Expandir telas de Perfil e Publicar, mantendo a navegação principal atual.
 - Implementar publicação e imagens no Storage com regras próprias.
-- Implementar regras, consentimento e fluxo explícito de compartilhamento do telefone **apenas após autorização**.
+- Integrar notificações push e revisar a limpeza de solicitações pendentes de objetos já devolvidos.
 - Revisar tratamentos de falha parcial entre Auth e Firestore antes de produção.
+
+## Fluxo de devolução
+
+A aba Avisos acompanha solicitações recebidas e enviadas por meio de streams.
+O solicitante descreve o objeto e autoriza o uso do telefone confirmado. O
+publicador aprova ou recusa; a aprovação também exige consentimento de contato.
+O telefone fica em `contatos_devolucao/{idSolicitacao}`, separado dos documentos
+públicos, e somente participantes de solicitações aprovadas podem consultá-lo.
+
+A coleção `solicitacoes_devolucao` armazena os participantes, a mensagem, o
+objeto, o ciclo da devolução e o status (pendente, aprovada, recusada, cancelada
+ou entregue). O ID é composto por publicação, ciclo e solicitante, evitando
+duplicatas por ciclo. A aprovação usa uma transação que vincula somente uma
+solicitação à publicação. A entrega altera ambos os documentos e remove o
+contato na mesma transação. Uma publicação com aprovação em andamento não pode
+ser editada, excluída ou marcada manualmente como devolvida. Reativar uma
+publicação inicia um novo ciclo. As demais solicitações pendentes de um objeto
+encerrado não podem ser aprovadas; podem ser recusadas ou canceladas.
+
+A tela de contato oferece cópia do número, sem dependência externa para abrir
+o discador. Recomenda-se a entrega em um local institucional supervisionado.
+A aba Avisos é atualizada em tempo real; não envia notificações push.
+
+Antes de testar, valide as regras no emulador do Firestore e publique
+`firestore.rules` junto com a atualização do aplicativo. Execute `flutter analyze`
+e `flutter test`. Verifique com duas contas de teste: envio, aprovação, acesso
+restrito ao contato, recusa, cancelamento, entrega, reativação e tentativa de
+aprovação simultânea. Os números dos documentos de contato não são públicos;
+revogar o acesso não permite apagar cópias que já tenham sido feitas.

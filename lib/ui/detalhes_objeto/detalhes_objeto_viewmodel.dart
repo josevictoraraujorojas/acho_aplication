@@ -23,6 +23,7 @@ class DetalhesObjetoViewModel extends ChangeNotifier {
         usuarioId != null &&
         publicacao.foiAchado &&
         publicacao.status == 'ativo' &&
+        !publicacao.emDevolucao &&
         publicacao.usuarioId != usuarioId;
   }
   bool get carregando => _carregando;

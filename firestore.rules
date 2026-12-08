@@ -53,6 +53,172 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+
+    function autenticadoDevolucao() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.phone_number is string;
+    }
+
+    function caminhoPublicacao(id) {
+      return /databases/$(database)/documents/publicacoes/$(id);
+    }
+
+    function caminhoSolicitacao(id) {
+      return /databases/$(database)/documents/solicitacoes_devolucao/$(id);
+    }
+
+    function caminhoContato(id) {
+      return /databases/$(database)/documents/contatos_devolucao/$(id);
+    }
+
+    function participante(dados) {
+      return request.auth.uid == dados.publicadorId
+        || request.auth.uid == dados.solicitanteId;
+    }
+
+    function cicloAtual(publicacao, solicitacao) {
+      return publicacao.get('cicloDevolucao', 0) == solicitacao.cicloDevolucao
+        && publicacao.usuarioId == solicitacao.publicadorId
+        && publicacao.status == 'ativo'
+        && publicacao.tipo == 'achado';
+    }
+
+    match /solicitacoes_devolucao/{solicitacaoId} {
+      function criarValida() {
+        let dados = request.resource.data;
+        let publicacao = get(caminhoPublicacao(dados.publicacaoId)).data;
+        let perfil = get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+        return dados.keys().hasAll([
+            'publicacaoId', 'publicadorId', 'solicitanteId', 'tituloPublicacao',
+            'nomeSolicitante', 'mensagem', 'cicloDevolucao', 'status',
+            'criadoEm', 'atualizadoEm'
+          ])
+          && dados.keys().hasOnly([
+            'publicacaoId', 'publicadorId', 'solicitanteId', 'tituloPublicacao',
+            'nomeSolicitante', 'mensagem', 'cicloDevolucao', 'status',
+            'criadoEm', 'atualizadoEm'
+          ])
+          && dados.publicacaoId is string
+          && dados.publicadorId is string
+          && dados.solicitanteId == request.auth.uid
+          && dados.publicadorId != request.auth.uid
+          && dados.cicloDevolucao is int
+          && solicitacaoId == dados.publicacaoId + '_'
+            + string(dados.cicloDevolucao) + '_' + request.auth.uid
+          && cicloAtual(publicacao, dados)
+          && publicacao.get('solicitacaoAprovadaId', null) == null
+          && dados.tituloPublicacao == publicacao.titulo
+          && dados.nomeSolicitante == perfil.nome
+          && dados.mensagem is string
+          && dados.mensagem.size() > 0
+          && dados.mensagem.size() <= 1000
+          && dados.status == 'pendente'
+          && existsAfter(caminhoContato(solicitacaoId))
+          && getAfter(caminhoContato(solicitacaoId)).data.telefoneSolicitante == request.auth.token.phone_number
+          && dados.criadoEm == request.time
+          && dados.atualizadoEm == request.time;
+      }
+
+      function aprovarValida() {
+        let antes = get(caminhoPublicacao(resource.data.publicacaoId)).data;
+        let depois = getAfter(caminhoPublicacao(resource.data.publicacaoId)).data;
+        return resource.data.status == 'pendente'
+          && request.resource.data.status == 'aprovada'
+          && request.auth.uid == resource.data.publicadorId
+          && cicloAtual(antes, resource.data)
+          && antes.get('solicitacaoAprovadaId', null) == null
+          && depois.solicitacaoAprovadaId == solicitacaoId
+          && cicloAtual(depois, resource.data)
+          && existsAfter(caminhoContato(solicitacaoId))
+          && getAfter(caminhoContato(solicitacaoId)).data.telefonePublicador == request.auth.token.phone_number;
+      }
+
+      function encerrarValida() {
+        let antes = get(caminhoPublicacao(resource.data.publicacaoId)).data;
+        let depois = getAfter(caminhoPublicacao(resource.data.publicacaoId)).data;
+        return resource.data.status == 'aprovada'
+          && request.auth.uid == resource.data.publicadorId
+          && cicloAtual(antes, resource.data)
+          && antes.solicitacaoAprovadaId == solicitacaoId
+          && depois.get('solicitacaoAprovadaId', null) == null
+          && !existsAfter(caminhoContato(solicitacaoId))
+          && (
+            (request.resource.data.status == 'entregue'
+              && depois.status == 'devolvido'
+              && depois.devolvidoEm == request.time)
+            || (request.resource.data.status == 'cancelada'
+              && depois.status == 'ativo')
+          );
+      }
+
+      function respostaSimples() {
+        return resource.data.status == 'pendente'
+          && !existsAfter(caminhoContato(solicitacaoId))
+          && (
+            (request.auth.uid == resource.data.publicadorId
+              && request.resource.data.status == 'recusada')
+            || (request.auth.uid == resource.data.solicitanteId
+              && request.resource.data.status == 'cancelada')
+          );
+      }
+
+      allow get, list: if autenticadoDevolucao() && participante(resource.data);
+      allow create: if autenticadoDevolucao() && criarValida();
+      allow update: if autenticadoDevolucao()
+        && participante(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'atualizadoEm'
+        ])
+        && request.resource.data.atualizadoEm == request.time
+        && (respostaSimples() || aprovarValida() || encerrarValida());
+      allow delete: if false;
+    }
+
+    match /contatos_devolucao/{solicitacaoId} {
+      function contatoAutorizado() {
+        let solicitacao = get(caminhoSolicitacao(solicitacaoId)).data;
+        return participante(solicitacao) && solicitacao.status == 'aprovada'
+          && get(caminhoPublicacao(solicitacao.publicacaoId)).data.solicitacaoAprovadaId == solicitacaoId;
+      }
+
+      function autorizarSolicitante() {
+        let depois = getAfter(caminhoSolicitacao(solicitacaoId)).data;
+        return !exists(caminhoSolicitacao(solicitacaoId))
+          && depois.status == 'pendente'
+          && request.auth.uid == depois.solicitanteId
+          && request.resource.data.keys().hasOnly(['telefoneSolicitante'])
+          && request.resource.data.telefoneSolicitante == request.auth.token.phone_number;
+      }
+
+      function compartilharContato() {
+        let antes = get(caminhoSolicitacao(solicitacaoId)).data;
+        let depois = getAfter(caminhoSolicitacao(solicitacaoId)).data;
+        return antes.status == 'pendente'
+          && depois.status == 'aprovada'
+          && request.auth.uid == antes.publicadorId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['telefonePublicador'])
+          && request.resource.data.telefonePublicador == request.auth.token.phone_number;
+      }
+
+      function revogarContato() {
+        let antes = get(caminhoSolicitacao(solicitacaoId)).data;
+        let depois = getAfter(caminhoSolicitacao(solicitacaoId)).data;
+        return (antes.status == 'aprovada'
+            && depois.status in ['entregue', 'cancelada']
+            && request.auth.uid == antes.publicadorId)
+          || (antes.status == 'pendente'
+            && ((depois.status == 'recusada' && request.auth.uid == antes.publicadorId)
+              || (depois.status == 'cancelada' && request.auth.uid == antes.solicitanteId)));
+      }
+
+      allow get: if autenticadoDevolucao() && contatoAutorizado();
+      allow list: if false;
+      allow create: if autenticadoDevolucao() && autorizarSolicitante();
+      allow update: if autenticadoDevolucao() && compartilharContato();
+      allow delete: if autenticadoDevolucao() && revogarContato();
+    }
+
     match /publicacoes/{publicacaoId} {
       function autenticado() {
         return request.auth != null
@@ -87,6 +253,7 @@ service cloud.firestore {
 
       function editarAtivo() {
         return resource.data.status == 'ativo'
+          && resource.data.get('solicitacaoAprovadaId', null) == null
           && request.resource.data.status == 'ativo'
           && !('devolvidoEm' in request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -97,6 +264,7 @@ service cloud.firestore {
 
       function marcarDevolvido() {
         return resource.data.status == 'ativo'
+          && resource.data.get('solicitacaoAprovadaId', null) == null
           && request.resource.data.status == 'devolvido'
           && request.resource.data.devolvidoEm == request.time
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -106,12 +274,56 @@ service cloud.firestore {
 
       function reativar() {
         return resource.data.status == 'devolvido'
+          && resource.data.get('solicitacaoAprovadaId', null) == null
           && request.resource.data.status == 'ativo'
           && !('devolvidoEm' in request.resource.data)
+          && request.resource.data.cicloDevolucao == resource.data.get('cicloDevolucao', 0) + 1
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status', 'devolvidoEm', 'atualizadoEm'
+            'status', 'devolvidoEm', 'atualizadoEm', 'cicloDevolucao'
           ]);
       }
+      function aprovarSolicitacao() {
+        let id = request.resource.data.get('solicitacaoAprovadaId', '');
+        let antes = get(caminhoSolicitacao(id)).data;
+        let depois = getAfter(caminhoSolicitacao(id)).data;
+        return resource.data.status == 'ativo'
+          && resource.data.tipo == 'achado'
+          && resource.data.get('solicitacaoAprovadaId', null) == null
+          && request.resource.data.status == 'ativo'
+          && antes.status == 'pendente'
+          && depois.status == 'aprovada'
+          && depois.publicacaoId == publicacaoId
+          && depois.publicadorId == request.auth.uid
+          && cicloAtual(resource.data, depois)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'solicitacaoAprovadaId', 'atualizadoEm'
+          ]);
+      }
+
+      function encerrarSolicitacao() {
+        let id = resource.data.get('solicitacaoAprovadaId', '');
+        let antes = get(caminhoSolicitacao(id)).data;
+        let depois = getAfter(caminhoSolicitacao(id)).data;
+        return resource.data.status == 'ativo'
+          && antes.status == 'aprovada'
+          && antes.publicacaoId == publicacaoId
+          && antes.publicadorId == request.auth.uid
+          && cicloAtual(resource.data, antes)
+          && !('solicitacaoAprovadaId' in request.resource.data)
+          && (
+            (depois.status == 'entregue'
+              && request.resource.data.status == 'devolvido'
+              && request.resource.data.devolvidoEm == request.time)
+            || (depois.status == 'cancelada'
+              && request.resource.data.status == 'ativo'
+              && !('devolvidoEm' in request.resource.data))
+          )
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'solicitacaoAprovadaId', 'status', 'devolvidoEm', 'atualizadoEm'
+          ]);
+      }
+
+
 
       allow get, list: if autenticado();
 
@@ -144,11 +356,16 @@ service cloud.firestore {
         && request.resource.data.atualizadoEm == request.time
         && imagemValida()
         && camposValidos()
-        && (editarAtivo() || marcarDevolvido() || reativar());
+        && (editarAtivo() || marcarDevolvido() || reativar()
+          || (request.resource.data.get('solicitacaoAprovadaId', null) is string
+            && aprovarSolicitacao())
+          || (resource.data.get('solicitacaoAprovadaId', null) is string
+            && encerrarSolicitacao()));
 
       allow delete: if autenticado()
         && resource.data.usuarioId == request.auth.uid
-        && resource.data.status == 'ativo';
+        && resource.data.status == 'ativo'
+        && resource.data.get('solicitacaoAprovadaId', null) == null;
     }
   }
 }

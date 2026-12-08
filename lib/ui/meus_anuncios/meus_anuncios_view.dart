@@ -23,14 +23,14 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
   }
 
   Future<void> _editar(Publicacao item) async {
-    if (item.status != 'ativo') return;
+    if (item.status != 'ativo' || item.emDevolucao) return;
     await Navigator.pushNamed(context, AppRouter.editarPublicacao, arguments: item.id);
     if (mounted) context.read<MeusAnunciosViewModel>().carregar();
   }
 
   Future<void> _mudarStatus(Publicacao item) async {
     final vm = context.read<MeusAnunciosViewModel>();
-    if (vm.processando) return;
+    if (vm.processando || item.emDevolucao) return;
     final novo = item.status == 'ativo' ? 'devolvido' : 'ativo';
     final confirmado = await showDialog<bool>(context: context,
       builder: (contexto) => AlertDialog(
@@ -57,7 +57,7 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
 
   Future<void> _excluir(Publicacao item) async {
     final vm = context.read<MeusAnunciosViewModel>();
-    if (vm.processando || item.status != 'ativo') return;
+    if (vm.processando || item.status != 'ativo' || item.emDevolucao) return;
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (contexto) => AlertDialog(
@@ -116,7 +116,17 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
                           Padding(padding: const EdgeInsets.only(bottom: 14),
                             child: Column(children: [
                               CartaoPublicacao(publicacao: item,
-                                aoAbrir: () => _editar(item)),
+                                aoAbrir: () async {
+                                  if (item.emDevolucao) {
+                                    await Navigator.pushNamed(
+                                      context, AppRouter.contatoDevolucao,
+                                      arguments: item.solicitacaoAprovadaId,
+                                    );
+                                    if (mounted) await vm.carregar();
+                                  } else {
+                                    await _editar(item);
+                                  }
+                                }),
                               Wrap(
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 spacing: 8,
@@ -125,9 +135,9 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
                                     ? item.devolvidoEm == null
                                       ? 'Devolvido'
                                       : 'Devolvido em ${formatarDataPublicacao(item.devolvidoEm!)}'
-                                    : 'Ativo',
+                                    : item.emDevolucao ? 'Em devolução' : 'Ativo',
                                   style: const TextStyle(color: AppTheme.verdePrincipal)),
-                                if (item.status == 'ativo') ...[
+                                if (item.status == 'ativo' && !item.emDevolucao) ...[
                                   TextButton(
                                     onPressed: vm.processando ? null : () => _editar(item),
                                     child: const Text('Editar')),
@@ -136,6 +146,7 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
                                     child: const Text('Excluir',
                                       style: TextStyle(color: Color(0xFFAE3434)))),
                                 ],
+                                if (!item.emDevolucao)
                                 TextButton(onPressed: vm.processando ? null : () => _mudarStatus(item),
                                   child: Text(item.status == 'ativo'
                                       ? 'Marcar devolvido' : 'Reativar')),

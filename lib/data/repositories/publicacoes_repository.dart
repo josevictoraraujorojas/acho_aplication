@@ -76,12 +76,15 @@ class PublicacoesRepository {
     if (publicacao.usuarioId != usuarioId) {
       throw StateError('Você só pode editar suas publicações.');
     }
+    if (publicacao.emDevolucao) {
+      throw StateError('Encerre a devolução em andamento antes de editar.');
+    }
     if (publicacao.status != 'ativo') {
       throw StateError('Reative a publicação antes de editar.');
     }
     final atual = await buscarPorId(publicacao.id);
     if (atual == null || atual.usuarioId != usuarioId ||
-        atual.status != 'ativo') {
+        atual.status != 'ativo' || atual.emDevolucao) {
       throw StateError('Esta publicação não está mais disponível para edição.');
     }
     _validar(titulo, local, descricao, data);
@@ -127,7 +130,7 @@ class PublicacoesRepository {
     }
     final atual = await buscarPorId(publicacao.id);
     if (atual == null || atual.usuarioId != usuarioId ||
-        atual.status != publicacao.status) {
+        atual.status != publicacao.status || atual.emDevolucao) {
       throw StateError('O status da publicação mudou. Atualize seus anúncios.');
     }
     await _servico.atualizarStatus(publicacao.id, status);
@@ -142,7 +145,7 @@ class PublicacoesRepository {
     }
     final atual = await buscarPorId(publicacao.id);
     if (atual == null || atual.usuarioId != usuarioId ||
-        atual.status != 'ativo') {
+        atual.status != 'ativo' || atual.emDevolucao) {
       throw StateError('Esta publicação não está mais disponível para exclusão.');
     }
 
@@ -193,6 +196,7 @@ class PublicacoesRepository {
       devolvidoEm: dados['devolvidoEm'] is DateTime
           ? dados['devolvidoEm'] as DateTime : null,
       status: dados['status'] == 'devolvido' ? 'devolvido' : 'ativo',
+      solicitacaoAprovadaId: dados['solicitacaoAprovadaId'] as String?,
     );
   }
 }

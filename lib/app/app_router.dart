@@ -2,6 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repositories/autenticacao_repository.dart';
+import '../data/repositories/devolucoes_repository.dart';
+import '../domain/models/publicacao.dart';
+import '../ui/avisos/avisos_viewmodel.dart';
+import '../ui/devolucao/solicitar_devolucao_view.dart';
+import '../ui/devolucao/solicitar_devolucao_viewmodel.dart';
+import '../ui/devolucao/contato_devolucao_view.dart';
+import '../ui/devolucao/contato_devolucao_viewmodel.dart';
+import '../ui/devolucao/confirmar_devolucao_view.dart';
+import '../ui/devolucao/confirmar_devolucao_viewmodel.dart';
+import '../ui/devolucao/devolucao_concluida_view.dart';
 import '../data/repositories/publicacoes_repository.dart';
 import '../ui/principal/principal_viewmodel.dart';
 import '../ui/buscar/buscar_viewmodel.dart';
@@ -41,6 +51,11 @@ class AppRouter {
   static const String principal = '/principal';
   static const String buscar = '/buscar';
   static const String detalhesObjeto = '/detalhes-objeto';
+  static const String solicitarDevolucao = '/solicitar-devolucao';
+  static const String solicitacoes = '/solicitacoes';
+  static const String contatoDevolucao = '/contato-devolucao';
+  static const String confirmarDevolucao = '/confirmar-devolucao';
+  static const String devolucaoConcluida = '/devolucao-concluida';
   static const String login = '/login';
   static const String recuperarSenha = '/recuperar-senha';
   static const String verificarEmail = '/verificar-email';
@@ -81,6 +96,7 @@ class AppRouter {
   static Widget _areaPrincipal(
     BuildContext contexto, {
     AbaPrincipal abaInicial = AbaPrincipal.inicio,
+    bool mostrarRecebidas = true,
   }) {
     return MultiProvider(
       providers: [
@@ -101,6 +117,13 @@ class AppRouter {
           create: (contexto) => PublicarViewModel(
             contexto.read<PublicacoesRepository>(),
             contexto.read<AutenticacaoRepository>(),
+          ),
+        ),
+        ChangeNotifierProvider<AvisosViewModel>(
+          create: (contexto) => AvisosViewModel(
+            contexto.read<DevolucoesRepository>(),
+            contexto.read<AutenticacaoRepository>(),
+            recebidos: mostrarRecebidas,
           ),
         ),
         ChangeNotifierProvider<PerfilViewModel>(
@@ -153,6 +176,7 @@ class AppRouter {
       case principal:
       case buscar:
       case publicar:
+      case solicitacoes:
         return MaterialPageRoute(
           settings: settings,
           builder: (context) {
@@ -167,7 +191,10 @@ class AppRouter {
                   ? AbaPrincipal.buscar
                   : settings.name == publicar
                       ? AbaPrincipal.publicar
-                      : AbaPrincipal.inicio,
+                      : settings.name == solicitacoes
+                          ? AbaPrincipal.avisos
+                          : AbaPrincipal.inicio,
+              mostrarRecebidas: settings.arguments != false,
             );
           },
         );
@@ -216,6 +243,79 @@ class AppRouter {
               ),
               child: const DetalhesObjetoView(),
             );
+          },
+        );
+      case solicitarDevolucao:
+        final publicacao = settings.arguments;
+        if (publicacao is! Publicacao) {
+          throw FlutterError('Informe o objeto para solicitar a devolução.');
+        }
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (contexto) {
+            final usuario = contexto.read<AutenticacaoRepository>().usuarioAtual;
+            if (usuario == null || !usuario.emailVerificado ||
+                usuario.telefoneVerificado == null) {
+              return _acessoPendente(contexto);
+            }
+            return ChangeNotifierProvider(
+              create: (contexto) => SolicitarDevolucaoViewModel(
+                contexto.read<DevolucoesRepository>(),
+                contexto.read<AutenticacaoRepository>(),
+                publicacao,
+              ),
+              child: const SolicitarDevolucaoView(),
+            );
+          },
+        );
+      case contatoDevolucao:
+      case confirmarDevolucao:
+        final idSolicitacao = settings.arguments;
+        if (idSolicitacao is! String || idSolicitacao.trim().isEmpty) {
+          throw FlutterError('Informe o ID da solicitação.');
+        }
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (contexto) {
+            final usuario = contexto.read<AutenticacaoRepository>().usuarioAtual;
+            if (usuario == null || !usuario.emailVerificado ||
+                usuario.telefoneVerificado == null) {
+              return _acessoPendente(contexto);
+            }
+            if (settings.name == contatoDevolucao) {
+              return ChangeNotifierProvider(
+                create: (contexto) => ContatoDevolucaoViewModel(
+                  contexto.read<DevolucoesRepository>(),
+                  contexto.read<AutenticacaoRepository>(),
+                  idSolicitacao,
+                ),
+                child: const ContatoDevolucaoView(),
+              );
+            }
+            return ChangeNotifierProvider(
+              create: (contexto) => ConfirmarDevolucaoViewModel(
+                contexto.read<DevolucoesRepository>(),
+                contexto.read<AutenticacaoRepository>(),
+                idSolicitacao,
+              ),
+              child: const ConfirmarDevolucaoView(),
+            );
+          },
+        );
+      case devolucaoConcluida:
+        final titulo = settings.arguments;
+        if (titulo is! String || titulo.trim().isEmpty) {
+          throw FlutterError('Informe o título do objeto devolvido.');
+        }
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (contexto) {
+            final usuario = contexto.read<AutenticacaoRepository>().usuarioAtual;
+            if (usuario == null || !usuario.emailVerificado ||
+                usuario.telefoneVerificado == null) {
+              return _acessoPendente(contexto);
+            }
+            return DevolucaoConcluidaView(tituloPublicacao: titulo);
           },
         );
       case cadastro:

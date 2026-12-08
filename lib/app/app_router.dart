@@ -250,7 +250,7 @@ class AppRouter {
         if (publicacao is! Publicacao) {
           throw FlutterError('Informe o objeto para solicitar a devolução.');
         }
-        return MaterialPageRoute(
+        return MaterialPageRoute<bool>(
           settings: settings,
           builder: (contexto) {
             final usuario = contexto.read<AutenticacaoRepository>().usuarioAtual;

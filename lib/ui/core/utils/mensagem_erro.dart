@@ -16,7 +16,7 @@ String mensagemErro(Object erro) {
         return 'Este e-mail já está cadastrado.';
       case 'requires-recent-login':
         return 'Por segurança, entre novamente na sua conta antes '
-            'de alterar o e-mail.';
+            'de alterar os dados da conta.';
       case 'user-token-expired':
       case 'invalid-user-token':
       case 'user-signed-out':

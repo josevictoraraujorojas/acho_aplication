@@ -23,6 +23,9 @@ class _AutenticacaoTeste extends Fake implements AutenticacaoRepository {
         );
 
   @override
+  Future<void> recarregarUsuario() async {}
+
+  @override
   Future<void> sair() async {
     if (falharSaida) throw StateError('falha de logout');
     saiu = true;

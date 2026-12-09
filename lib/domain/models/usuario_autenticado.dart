@@ -7,6 +7,7 @@ class UsuarioAutenticado {
     required this.emailVerificado,
     this.nome,
     this.telefoneVerificado,
+    this.possuiSenha = false,
   });
 
   final String uid;
@@ -14,4 +15,5 @@ class UsuarioAutenticado {
   final bool emailVerificado;
   final String? nome;
   final String? telefoneVerificado;
+  final bool possuiSenha;
 }

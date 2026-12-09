@@ -20,6 +20,7 @@ class AutenticacaoRepository {
         nome: usuario.displayName,
         emailVerificado: usuario.emailVerified,
         telefoneVerificado: usuario.phoneNumber,
+        possuiSenha: usuario.providerData.any((p) => p.providerId == 'password'),
       );
 
   Future<UsuarioAutenticado> cadastrar({
@@ -74,6 +75,26 @@ class AutenticacaoRepository {
 
   Future<void> confirmarSms(String id, String codigo) =>
       _service.confirmarSms(id, codigo);
+
+  Future<void> recarregarUsuario() => _service.recarregarUsuario();
+
+  Future<void> alterarSenha(String atual, String nova) =>
+      _service.alterarSenha(atual, nova);
+
+  Future<void> solicitarSmsAlteracao({
+    required String telefone,
+    required void Function(String) codigoEnviado,
+    required Future<void> Function(Future<void> Function()) automatico,
+    required void Function(Object) erro,
+  }) => _service.enviarSmsAlteracao(
+    telefone: telefone,
+    codigoEnviado: codigoEnviado,
+    automatico: automatico,
+    falha: erro,
+  );
+
+  Future<void> confirmarSmsAlteracao(String id, String codigo) =>
+      _service.confirmarSmsAlteracao(id, codigo);
 
   Future<void> sair() => _service.sair();
 }

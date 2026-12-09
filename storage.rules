@@ -1,6 +1,22 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    match /perfis/{uid}/foto {
+      function donoConfirmado() {
+        return request.auth != null
+          && request.auth.uid == uid
+          && request.auth.token.email_verified == true
+          && request.auth.token.phone_number is string;
+      }
+      allow get: if donoConfirmado();
+      allow list: if false;
+      allow create, update: if donoConfirmado()
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow delete: if donoConfirmado();
+    }
+
     match /publicacoes/{usuarioId}/{publicacaoId}/{arquivo} {
       function autorizado() {
         return request.auth != null

@@ -107,6 +107,63 @@ class FirebaseAuthService {
     await _auth.currentUser!.getIdToken(true);
   }
 
+  Future<void> alterarSenha(String atual, String nova) async {
+    final usuario = _auth.currentUser;
+    if (usuario == null || usuario.email == null ||
+        !usuario.providerData.any((p) => p.providerId == 'password')) {
+      throw StateError('Esta conta não possui senha cadastrada.');
+    }
+    await usuario.reauthenticateWithCredential(
+      EmailAuthProvider.credential(email: usuario.email!, password: atual),
+    );
+    await usuario.updatePassword(nova);
+  }
+
+  Future<void> enviarSmsAlteracao({
+    required String telefone,
+    required void Function(String) codigoEnviado,
+    required Future<void> Function(Future<void> Function()) automatico,
+    required void Function(Object) falha,
+  }) async {
+    final usuario = _auth.currentUser;
+    if (usuario == null || usuario.phoneNumber == null) {
+      throw StateError('Entre com sua conta verificada.');
+    }
+    if (kIsWeb) {
+      throw StateError('Altere seu telefone pelo aplicativo mobile.');
+    }
+    final uid = usuario.uid;
+    await _auth.verifyPhoneNumber(
+      phoneNumber: telefone,
+      verificationCompleted: (credencial) async {
+        await automatico(() => _atualizarTelefone(uid, credencial));
+      },
+      verificationFailed: falha,
+      codeSent: (id, _) => codigoEnviado(id),
+      codeAutoRetrievalTimeout: (_) {},
+    );
+  }
+
+  Future<void> confirmarSmsAlteracao(String id, String codigo) async {
+    final usuario = _auth.currentUser;
+    if (usuario == null) throw StateError('Sua sessão terminou.');
+    await _atualizarTelefone(
+      usuario.uid,
+      PhoneAuthProvider.credential(verificationId: id, smsCode: codigo),
+    );
+  }
+
+  Future<void> _atualizarTelefone(
+    String uid, PhoneAuthCredential credencial,
+  ) async {
+    final usuario = _auth.currentUser;
+    if (usuario == null || usuario.uid != uid) {
+      throw StateError('Sua sessão mudou. Entre novamente.');
+    }
+    await usuario.updatePhoneNumber(credencial);
+    await recarregarUsuario();
+  }
+
   Future<void> sair() async {
     await _auth.signOut();
     if (!kIsWeb && _inicializacaoGoogle != null) {

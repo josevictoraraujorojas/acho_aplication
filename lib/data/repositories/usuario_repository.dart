@@ -1,12 +1,24 @@
+import 'dart:typed_data';
+
 import '../../domain/models/usuario_autenticado.dart';
 import '../../domain/models/usuario_perfil.dart';
 import '../services/firestore_usuario_service.dart';
+import '../services/storage_perfil_service.dart';
 
 /// O Firestore recebe o perfil só após confirmar ambos os contatos no Auth.
 class UsuarioRepository {
-  UsuarioRepository(this._servico);
+  UsuarioRepository(this._servico, [this._fotos]);
 
   final FirestoreUsuarioService _servico;
+  final StoragePerfilService? _fotos;
+
+  Future<Uint8List?> buscarFoto(String uid) async => await _fotos?.buscar(uid);
+
+  Future<void> salvarFoto(String uid, Uint8List imagem, String extensao) async {
+    final fotos = _fotos;
+    if (fotos == null) throw StateError('Armazenamento indisponível.');
+    await fotos.salvar(uid, imagem, extensao);
+  }
 
   Future<UsuarioPerfil?> buscar(String uid) async {
     final dados = await _servico.buscar(uid);

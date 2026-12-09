@@ -28,6 +28,12 @@ class _PerfilViewState extends State<PerfilView> {
     await viewModel.carregar();
   }
 
+  Future<void> _abrirEdicao() async {
+    final viewModel = context.read<PerfilViewModel>();
+    await Navigator.pushNamed<bool>(context, AppRouter.editarPerfil);
+    if (mounted) await viewModel.carregar();
+  }
+
   void _mostrarMensagem(String texto) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
   }
@@ -110,7 +116,9 @@ class _PerfilViewState extends State<PerfilView> {
                 CircleAvatar(
                   radius: 39,
                   backgroundColor: AppTheme.verdeClaro,
-                  child: Text(
+                  backgroundImage: viewModel.foto == null
+                      ? null : MemoryImage(viewModel.foto!),
+                  child: viewModel.foto != null ? null : Text(
                     nome.isEmpty ? '?' : nome[0].toUpperCase(),
                     style: const TextStyle(
                       fontSize: 27,
@@ -182,8 +190,11 @@ class _PerfilViewState extends State<PerfilView> {
                       rotulo: 'Publicações',
                     ),
                   ),
-                  const Expanded(
-                    child: _IndicadorPerfil(valor: '—', rotulo: 'Devoluções'),
+                  Expanded(
+                    child: _IndicadorPerfil(
+                      valor: viewModel.quantidadeDevolucoes?.toString() ?? '—',
+                      rotulo: 'Devoluções',
+                    ),
                   ),
                 ],
               ),
@@ -212,17 +223,17 @@ class _PerfilViewState extends State<PerfilView> {
               titulo: 'Editar perfil',
               descricao: 'Altere as informações do seu perfil',
               icone: Icons.edit_outlined,
-              aoTocar: () => _mostrarMensagem(
-                'A edição do perfil será desenvolvida na próxima etapa.',
-              ),
+              aoTocar: _abrirEdicao,
             ),
             const SizedBox(height: 16),
             _OpcaoPerfil(
               titulo: 'Redefinir senha',
-              descricao: 'Receba um link para redefinir sua senha',
+              descricao: viewModel.usuario?.possuiSenha == true
+                  ? 'Altere a senha atual da sua conta'
+                  : 'Conta vinculada ao Google',
               icone: Icons.lock_reset_outlined,
               aoTocar: () =>
-                  Navigator.pushNamed(context, AppRouter.recuperarSenha),
+                  Navigator.pushNamed<bool>(context, AppRouter.alterarSenha),
             ),
             const SizedBox(height: 22),
             OutlinedButton.icon(

@@ -39,6 +39,34 @@ class _EditarPerfilViewState extends State<EditarPerfilView> {
     super.dispose();
   }
 
+  Future<String?> _pedirSenha() async {
+    String senha = '';
+    return showDialog<String>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        title: const Text('Confirme sua identidade'),
+        content: TextField(
+          autofocus: true,
+          obscureText: true,
+          onChanged: (valor) => senha = valor,
+          decoration: const InputDecoration(labelText: 'Senha atual'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(contexto),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (senha.isNotEmpty) Navigator.pop(contexto, senha);
+            },
+            child: const Text('Confirmar'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _salvar() async {
     if (!_formulario.currentState!.validate()) return;
     final vm = context.read<EditarPerfilViewModel>();
@@ -50,7 +78,37 @@ class _EditarPerfilViewState extends State<EditarPerfilView> {
       ));
       return;
     }
-    if (!await vm.salvar(_nome.text, _email.text) || !mounted) return;
+    final mudouEmail = _email.text.trim().toLowerCase() != vm.email.toLowerCase();
+    String? senha;
+    if (mudouEmail || mudouTelefone) {
+      if (vm.possuiSenha) {
+        senha = await _pedirSenha();
+        if (senha == null || !mounted) return;
+      } else {
+        final confirmou = await showDialog<bool>(
+          context: context,
+          builder: (contexto) => AlertDialog(
+            title: const Text('Confirme sua identidade'),
+            content: const Text('Continue com a mesma conta Google vinculada ao Achô.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(contexto, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(contexto, true),
+                child: const Text('Continuar com Google'),
+              ),
+            ],
+          ),
+        );
+        if (confirmou != true || !mounted) return;
+      }
+    }
+    if (!await vm.salvar(
+      _nome.text, _email.text,
+      senha: senha, confirmarIdentidade: mudouTelefone,
+    ) || !mounted) return;
     if (mudouTelefone) {
       final confirmado = await Navigator.pushNamed<bool>(
         context, AppRouter.alterarTelefone, arguments: novoTelefone,

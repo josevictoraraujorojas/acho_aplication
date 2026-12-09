@@ -107,6 +107,44 @@ class FirebaseAuthService {
     await _auth.currentUser!.getIdToken(true);
   }
 
+  Future<void> reautenticar({String? senha}) async {
+    final usuario = _auth.currentUser;
+    if (usuario == null) throw StateError('Sua sessão terminou.');
+    final uid = usuario.uid;
+    if (usuario.providerData.any((p) => p.providerId == 'password')) {
+      if (senha == null || senha.isEmpty || usuario.email == null) {
+        throw StateError('Informe a senha atual.');
+      }
+      await usuario.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: usuario.email!, password: senha),
+      );
+    } else if (usuario.providerData.any((p) => p.providerId == 'google.com')) {
+      if (kIsWeb) {
+        await usuario.reauthenticateWithPopup(GoogleAuthProvider());
+      } else {
+        _inicializacaoGoogle ??= GoogleSignIn.instance.initialize();
+        await _inicializacaoGoogle;
+        if (!GoogleSignIn.instance.supportsAuthenticate()) {
+          throw StateError('A autenticação Google não está disponível.');
+        }
+        final conta = await GoogleSignIn.instance.authenticate();
+        final token = conta.authentication.idToken;
+        if (token == null) {
+          throw StateError('Não foi possível confirmar sua conta Google.');
+        }
+        await usuario.reauthenticateWithCredential(
+          GoogleAuthProvider.credential(idToken: token),
+        );
+      }
+    } else {
+      throw StateError('Este método de acesso não permite confirmar a identidade nesta tela.');
+    }
+    if (_auth.currentUser?.uid != uid) {
+      throw StateError('Sua sessão mudou. Entre novamente.');
+    }
+    await recarregarUsuario();
+  }
+
   Future<void> alterarSenha(String atual, String nova) async {
     final usuario = _auth.currentUser;
     if (usuario == null || usuario.email == null ||

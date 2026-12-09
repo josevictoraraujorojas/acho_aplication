@@ -78,6 +78,9 @@ class AutenticacaoRepository {
 
   Future<void> recarregarUsuario() => _service.recarregarUsuario();
 
+  Future<void> reautenticar({String? senha}) =>
+      _service.reautenticar(senha: senha);
+
   Future<void> alterarSenha(String atual, String nova) =>
       _service.alterarSenha(atual, nova);
 

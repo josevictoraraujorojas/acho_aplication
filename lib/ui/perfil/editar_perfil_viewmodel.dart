@@ -17,6 +17,8 @@ class EditarPerfilViewModel extends ChangeNotifier {
   Uint8List? foto;
   String? _extensao;
 
+  bool get possuiSenha => _auth.usuarioAtual?.possuiSenha ?? false;
+
   String get nome => _auth.usuarioAtual?.nome ?? '';
   String get email => _auth.usuarioAtual?.email ?? '';
   String get telefone => _auth.usuarioAtual?.telefoneVerificado ?? '';
@@ -94,7 +96,9 @@ class EditarPerfilViewModel extends ChangeNotifier {
     }
   }
 
-  Future<bool> salvar(String novoNome, String novoEmail) async {
+  Future<bool> salvar(String novoNome, String novoEmail, {
+    String? senha, bool confirmarIdentidade = false,
+  }) async {
     if (carregando) return false;
     final usuario = _auth.usuarioAtual;
     if (usuario == null) return false;
@@ -105,6 +109,10 @@ class EditarPerfilViewModel extends ChangeNotifier {
     try {
       if (validarNome(novoNome) != null || validarEmail(novoEmail) != null) {
         throw StateError('Confira o nome e o e-mail.');
+      }
+      if (novoEmail.trim().toLowerCase() != usuario.email.toLowerCase() ||
+          confirmarIdentidade) {
+        await _auth.reautenticar(senha: senha);
       }
       if (novoNome.trim() != nome) await _auth.atualizarNome(novoNome.trim());
       await _auth.recarregarUsuario();

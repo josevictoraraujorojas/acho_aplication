@@ -26,6 +26,8 @@ String mensagemErro(Object erro) {
         return 'Informe um e-mail válido.';
       case 'weak-password':
         return 'Escolha uma senha mais segura.';
+      case 'user-mismatch':
+        return 'Confirme a identidade usando a mesma conta do Achô.';
       case 'user-not-found':
       case 'wrong-password':
       case 'invalid-credential':

@@ -1,12 +1,16 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:acho_aplication/app/app.dart';
 import 'package:acho_aplication/data/repositories/autenticacao_repository.dart';
+import 'package:acho_aplication/data/repositories/devolucoes_repository.dart';
 import 'package:acho_aplication/data/repositories/publicacoes_repository.dart';
 import 'package:acho_aplication/data/repositories/usuario_repository.dart';
 import 'package:acho_aplication/domain/models/publicacao.dart';
+import 'package:acho_aplication/domain/models/solicitacao_devolucao.dart';
 import 'package:acho_aplication/domain/models/usuario_autenticado.dart';
 import 'package:acho_aplication/domain/models/usuario_perfil.dart';
 import 'package:acho_aplication/ui/buscar/buscar_view.dart';
@@ -25,12 +29,18 @@ class _AutenticacaoTeste extends Fake implements AutenticacaoRepository {
         );
 
   @override
+  Future<void> recarregarUsuario() async {}
+
+  @override
   Future<void> sair() async {
     saiu = true;
   }
 }
 
 class _UsuariosTeste extends Fake implements UsuarioRepository {
+  @override
+  Future<Uint8List?> buscarFoto(String uid) async => null;
+
   @override
   Future<UsuarioPerfil?> buscar(String uid) async => const UsuarioPerfil(
         uid: 'u1', nome: 'Usuário do Achô', email: 'teste@exemplo.com',
@@ -50,6 +60,16 @@ class _PublicacoesTeste extends Fake implements PublicacoesRepository {
       Stream.value(<Publicacao>[]);
 }
 
+class _DevolucoesTeste extends Fake implements DevolucoesRepository {
+  @override
+  Stream<List<SolicitacaoDevolucao>> observarRecebidas(String usuarioId) =>
+      Stream.value(<SolicitacaoDevolucao>[]);
+
+  @override
+  Stream<List<SolicitacaoDevolucao>> observarEnviadas(String usuarioId) =>
+      Stream.value(<SolicitacaoDevolucao>[]);
+}
+
 void main() {
   testWidgets('navegação inferior alterna entre Inicio Buscar e Perfil',
       (tester) async {
@@ -59,6 +79,7 @@ void main() {
         Provider<AutenticacaoRepository>(create: (_) => autenticacao),
         Provider<UsuarioRepository>(create: (_) => _UsuariosTeste()),
         Provider<PublicacoesRepository>(create: (_) => _PublicacoesTeste()),
+        Provider<DevolucoesRepository>(create: (_) => _DevolucoesTeste()),
       ],
       child: const AchoApp(),
     ));
@@ -96,6 +117,7 @@ void main() {
         Provider<AutenticacaoRepository>(create: (_) => autenticacao),
         Provider<UsuarioRepository>(create: (_) => _UsuariosTeste()),
         Provider<PublicacoesRepository>(create: (_) => _PublicacoesTeste()),
+        Provider<DevolucoesRepository>(create: (_) => _DevolucoesTeste()),
       ],
       child: const AchoApp(),
     ));

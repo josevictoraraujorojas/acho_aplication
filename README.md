@@ -1,5 +1,9 @@
 # Achô — Aplicativo de achados e perdidos
 
+**Flutter · Dart · Firebase · MVVM · Provider**
+
+[Funcionalidades](#3-funcionalidades) · [Arquitetura](#5-arquitetura-e-organização-do-código) · [Como reproduzir](#8-como-reproduzir-o-projeto) · [Testes](#9-testes-e-procedimentos-de-validação)
+
 O Achô é um aplicativo móvel desenvolvido em Flutter para facilitar o registro, a localização e a devolução de objetos perdidos ou encontrados. A proposta surgiu da necessidade de organizar informações que, muitas vezes, circulam de maneira dispersa em grupos de mensagens, conversas informais e avisos presenciais. O projeto tem como contexto inicial a comunidade acadêmica do Instituto Federal Goiano, mas sua estrutura pode ser utilizada em outros ambientes.
 
 A aplicação reúne em um único lugar as publicações de objetos, a busca por itens, as solicitações de devolução e o gerenciamento da conta. Além de facilitar o contato entre as pessoas envolvidas, procura reduzir a exposição desnecessária de informações pessoais.
